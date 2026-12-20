@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "user.deactivated data",
+  "type": "object",
+  "required": [
+    "userId",
+    "email"
+  ],
+  "properties": {
+    "userId": {
+      "type": "string",
+      "description": "ULID of the user"
+    },
+    "email": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

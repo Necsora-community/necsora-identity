@@ -1,0 +1,84 @@
+asyncapi: 3.0.0
+info:
+  title: necsora-identity events
+  version: 0.1.0
+  description: >
+    Events published by necsora-identity. Every message is a CloudEvents 1.0 envelope
+    (structured JSON) as defined by the Necsora conventions; the schemas below describe `data`.
+
+channels:
+  organizationCreated:
+    address: necsora.necsora-identity.organization.created
+    messages:
+      organizationCreated:
+        $ref: "#/components/messages/organizationCreated"
+  userCreated:
+    address: necsora.necsora-identity.user.created
+    messages:
+      userCreated:
+        $ref: "#/components/messages/userCreated"
+  userDeactivated:
+    address: necsora.necsora-identity.user.deactivated
+    messages:
+      userDeactivated:
+        $ref: "#/components/messages/userDeactivated"
+  agentClientRegistered:
+    address: necsora.necsora-identity.agent-client.registered
+    messages:
+      agentClientRegistered:
+        $ref: "#/components/messages/agentClientRegistered"
+  agentClientRevoked:
+    address: necsora.necsora-identity.agent-client.revoked
+    messages:
+      agentClientRevoked:
+        $ref: "#/components/messages/agentClientRevoked"
+
+operations:
+  publishOrganizationCreated:
+    action: send
+    channel:
+      $ref: "#/channels/organizationCreated"
+  publishUserCreated:
+    action: send
+    channel:
+      $ref: "#/channels/userCreated"
+  publishUserDeactivated:
+    action: send
+    channel:
+      $ref: "#/channels/userDeactivated"
+  publishAgentClientRegistered:
+    action: send
+    channel:
+      $ref: "#/channels/agentClientRegistered"
+  publishAgentClientRevoked:
+    action: send
+    channel:
+      $ref: "#/channels/agentClientRevoked"
+
+components:
+  messages:
+    organizationCreated:
+      name: com.necsora.necsora-identity.organization.created
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./organization.created.json"
+    userCreated:
+      name: com.necsora.necsora-identity.user.created
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./user.created.json"
+    userDeactivated:
+      name: com.necsora.necsora-identity.user.deactivated
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./user.deactivated.json"
+    agentClientRegistered:
+      name: com.necsora.necsora-identity.agent-client.registered
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./agent-client.registered.json"
+    agentClientRevoked:
+      name: com.necsora.necsora-identity.agent-client.revoked
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./agent-client.revoked.json"

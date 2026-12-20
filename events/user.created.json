@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "user.created data",
+  "type": "object",
+  "required": [
+    "userId",
+    "email",
+    "displayName"
+  ],
+  "properties": {
+    "userId": {
+      "type": "string",
+      "description": "ULID of the user"
+    },
+    "email": {
+      "type": "string"
+    },
+    "displayName": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

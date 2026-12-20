@@ -1,0 +1,1004 @@
+openapi: 3.1.0
+info:
+  title: necsora-identity
+  version: 0.1.0
+  description: Organizations, users, roles and agent clients of a Necsora installation, linked to an external
+    identity provider
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+servers:
+- url: /
+security:
+- bearer: []
+tags:
+- name: organizations
+  description: Organizations of the installation
+- name: users
+  description: People, linked to the identity provider by their subject
+- name: members
+  description: Who belongs to which organization, with which role
+- name: agent-clients
+  description: Agents that act in an organization on behalf of a person
+paths:
+  /v1/organizations:
+    post:
+      tags:
+      - organizations
+      summary: Create an organization
+      description: Requires scope `necsora-identity:admin`. The slug is unique.
+      operationId: createOrganization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationOut'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    get:
+      tags:
+      - organizations
+      summary: List organizations
+      description: Requires scope `necsora-identity:read`. Sorted by id (creation order).
+      operationId: listOrganizations
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 26
+          - type: 'null'
+          title: Cursor
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/organizations/{organization_id}:
+    get:
+      tags:
+      - organizations
+      summary: Get an organization
+      operationId: getOrganization
+      parameters:
+      - name: organization_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+          title: Organization Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/users:
+    post:
+      tags:
+      - users
+      summary: Create a user
+      description: Requires scope `necsora-identity:admin`. Email and external subject are unique.
+      operationId: createUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserOut'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    get:
+      tags:
+      - users
+      summary: List or find users
+      description: Requires scope `necsora-identity:read`. Filters combine with AND.
+      operationId: listUsers
+      parameters:
+      - name: email
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 320
+          - type: 'null'
+          title: Email
+      - name: externalSubject
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          description: Find the person behind an identity-provider `sub`
+          title: Externalsubject
+        description: Find the person behind an identity-provider `sub`
+      - name: organizationId
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 26
+          - type: 'null'
+          description: Only members of this organization
+          title: Organizationid
+        description: Only members of this organization
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 26
+          - type: 'null'
+          title: Cursor
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/users/{user_id}:
+    get:
+      tags:
+      - users
+      summary: Get a user
+      operationId: getUser
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+          title: User Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    patch:
+      tags:
+      - users
+      summary: Update a user's name or external subject
+      operationId: updateUser
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+          title: User Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserOut'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/users/{user_id}/deactivation:
+    post:
+      tags:
+      - users
+      summary: Deactivate a user
+      description: 'Requires scope `necsora-identity:admin`. Also revokes the agents the person owns,
+        so
+
+        nothing keeps acting for someone who is no longer here. Safe to repeat.'
+      operationId: deactivateUser
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+          title: User Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/organizations/{organization_id}/members:
+    get:
+      tags:
+      - members
+      summary: List the members of an organization
+      operationId: listMembers
+      parameters:
+      - name: organization_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+          title: Organization Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/organizations/{organization_id}/members/{user_id}:
+    put:
+      tags:
+      - members
+      summary: Add a user to an organization, or change their role
+      description: Requires scope `necsora-identity:admin`. The last owner cannot be demoted.
+      operationId: setMemberRole
+      parameters:
+      - name: organization_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+          title: Organization Id
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+          title: User Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemberRole'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberOut'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags:
+      - members
+      summary: Remove a user from an organization
+      description: 'Requires scope `necsora-identity:admin`. The last owner cannot be removed, and the
+
+        person''s agents in that organization are revoked.'
+      operationId: removeMember
+      parameters:
+      - name: organization_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+          title: Organization Id
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+          title: User Id
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/agent-clients:
+    post:
+      tags:
+      - agent-clients
+      summary: Register an agent that acts in an organization
+      description: 'Requires scope `necsora-identity:admin`. The owner must be an active member of the
+
+        organization; the agent can never hold more than the scopes listed here. The agent''s
+
+        credentials come from the identity provider, not from this component.'
+      operationId: registerAgentClient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentClientCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentClientOut'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    get:
+      tags:
+      - agent-clients
+      summary: List agents
+      description: Requires scope `necsora-identity:read`. Filters combine with AND.
+      operationId: listAgentClients
+      parameters:
+      - name: organizationId
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 26
+          - type: 'null'
+          title: Organizationid
+      - name: ownerUserId
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 26
+          - type: 'null'
+          title: Owneruserid
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - active
+            - revoked
+            type: string
+          - type: 'null'
+          title: Status
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 26
+          - type: 'null'
+          title: Cursor
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentClientPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/agent-clients/{agent_client_id}:
+    get:
+      tags:
+      - agent-clients
+      summary: Get an agent
+      operationId: getAgentClient
+      parameters:
+      - name: agent_client_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+          title: Agent Client Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentClientOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/agent-clients/{agent_client_id}/revocation:
+    post:
+      tags:
+      - agent-clients
+      summary: Revoke an agent
+      description: Requires scope `necsora-identity:admin`. Safe to repeat.
+      operationId: revokeAgentClient
+      parameters:
+      - name: agent_client_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+          title: Agent Client Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentClientOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: OIDC access token
+  schemas:
+    AgentClientCreate:
+      properties:
+        organizationId:
+          type: string
+          maxLength: 26
+          minLength: 26
+          title: Organizationid
+        ownerUserId:
+          type: string
+          maxLength: 26
+          minLength: 26
+          title: Owneruserid
+          description: The person accountable for this agent
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Name
+        description:
+          anyOf:
+          - type: string
+            maxLength: 1000
+          - type: 'null'
+          title: Description
+        scopes:
+          items:
+            type: string
+            maxLength: 100
+            pattern: ^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$
+          type: array
+          maxItems: 20
+          minItems: 1
+          uniqueItems: true
+          title: Scopes
+      type: object
+      required:
+      - organizationId
+      - ownerUserId
+      - name
+      - scopes
+      title: AgentClientCreate
+    AgentClientOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        organizationId:
+          type: string
+          title: Organizationid
+        ownerUserId:
+          type: string
+          title: Owneruserid
+        name:
+          type: string
+          title: Name
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        scopes:
+          items:
+            type: string
+          type: array
+          title: Scopes
+        status:
+          type: string
+          enum:
+          - active
+          - revoked
+          title: Status
+        createdAt:
+          type: string
+          format: date-time
+          title: Createdat
+        revokedAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Revokedat
+      type: object
+      required:
+      - id
+      - organizationId
+      - ownerUserId
+      - name
+      - description
+      - scopes
+      - status
+      - createdAt
+      - revokedAt
+      title: AgentClientOut
+    AgentClientPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AgentClientOut'
+          type: array
+          title: Items
+        nextCursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Nextcursor
+      type: object
+      required:
+      - items
+      title: AgentClientPage
+    MemberList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/MemberOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: MemberList
+    MemberOut:
+      properties:
+        organizationId:
+          type: string
+          title: Organizationid
+        userId:
+          type: string
+          title: Userid
+        role:
+          type: string
+          enum:
+          - owner
+          - admin
+          - member
+          - viewer
+          title: Role
+        email:
+          type: string
+          title: Email
+        displayName:
+          type: string
+          title: Displayname
+        createdAt:
+          type: string
+          format: date-time
+          title: Createdat
+      type: object
+      required:
+      - organizationId
+      - userId
+      - role
+      - email
+      - displayName
+      - createdAt
+      title: MemberOut
+    MemberRole:
+      properties:
+        role:
+          type: string
+          enum:
+          - owner
+          - admin
+          - member
+          - viewer
+          title: Role
+      type: object
+      required:
+      - role
+      title: MemberRole
+    OrganizationCreate:
+      properties:
+        slug:
+          type: string
+          maxLength: 64
+          minLength: 2
+          pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
+          title: Slug
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Name
+      type: object
+      required:
+      - slug
+      - name
+      title: OrganizationCreate
+    OrganizationOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        slug:
+          type: string
+          title: Slug
+        name:
+          type: string
+          title: Name
+        status:
+          type: string
+          enum:
+          - active
+          - suspended
+          title: Status
+        createdAt:
+          type: string
+          format: date-time
+          title: Createdat
+      type: object
+      required:
+      - id
+      - slug
+      - name
+      - status
+      - createdAt
+      title: OrganizationOut
+    OrganizationPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/OrganizationOut'
+          type: array
+          title: Items
+        nextCursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Nextcursor
+      type: object
+      required:
+      - items
+      title: OrganizationPage
+    UserCreate:
+      properties:
+        email:
+          type: string
+          maxLength: 320
+          pattern: ^[^@\s]+@[^@\s]+\.[^@\s]+$
+          title: Email
+        displayName:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Displayname
+        externalSubject:
+          anyOf:
+          - type: string
+            maxLength: 200
+            minLength: 1
+          - type: 'null'
+          title: Externalsubject
+          description: The `sub` the external identity provider gives this person
+      type: object
+      required:
+      - email
+      - displayName
+      title: UserCreate
+    UserOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        email:
+          type: string
+          title: Email
+        displayName:
+          type: string
+          title: Displayname
+        externalSubject:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Externalsubject
+        status:
+          type: string
+          enum:
+          - active
+          - deactivated
+          title: Status
+        createdAt:
+          type: string
+          format: date-time
+          title: Createdat
+        deactivatedAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Deactivatedat
+      type: object
+      required:
+      - id
+      - email
+      - displayName
+      - externalSubject
+      - status
+      - createdAt
+      - deactivatedAt
+      title: UserOut
+    UserPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/UserOut'
+          type: array
+          title: Items
+        nextCursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Nextcursor
+      type: object
+      required:
+      - items
+      title: UserPage
+    UserUpdate:
+      properties:
+        displayName:
+          anyOf:
+          - type: string
+            maxLength: 200
+            minLength: 1
+          - type: 'null'
+          title: Displayname
+        externalSubject:
+          anyOf:
+          - type: string
+            maxLength: 200
+            minLength: 1
+          - type: 'null'
+          title: Externalsubject
+      type: object
+      title: UserUpdate
+    Problem:
+      type: object
+      description: Problem Details (RFC 9457)
+      required:
+      - type
+      - title
+      - status
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        correlationId:
+          type: string
+      additionalProperties: true
+  responses:
+    BadRequest:
+      description: Malformed request body
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Missing, invalid or expired token
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Missing scope
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Resource not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: The request conflicts with the current state
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ValidationError:
+      description: Invalid request
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

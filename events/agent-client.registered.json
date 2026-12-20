@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "agent-client.registered data",
+  "type": "object",
+  "required": [
+    "agentClientId",
+    "organizationId",
+    "ownerUserId",
+    "name",
+    "scopes"
+  ],
+  "properties": {
+    "agentClientId": {
+      "type": "string",
+      "description": "ULID of the agent client"
+    },
+    "organizationId": {
+      "type": "string"
+    },
+    "ownerUserId": {
+      "type": "string",
+      "description": "The accountable person"
+    },
+    "name": {
+      "type": "string"
+    },
+    "scopes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    }
+  },
+  "additionalProperties": false
+}

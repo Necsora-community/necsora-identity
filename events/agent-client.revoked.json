@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "agent-client.revoked data",
+  "type": "object",
+  "required": [
+    "agentClientId",
+    "organizationId",
+    "reason"
+  ],
+  "properties": {
+    "agentClientId": {
+      "type": "string",
+      "description": "ULID of the agent client"
+    },
+    "organizationId": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "revoked",
+        "owner-deactivated",
+        "owner-removed"
+      ]
+    }
+  },
+  "additionalProperties": false
+}

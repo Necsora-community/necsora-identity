@@ -1,0 +1,13 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  component:
+    uses: Necsora-community/necsora-workflows/.github/workflows/python-component.yaml@v0
+    with:
+      python-version: "3.12"
+      working-directory: backend
+      dockerfile: backend/Dockerfile
