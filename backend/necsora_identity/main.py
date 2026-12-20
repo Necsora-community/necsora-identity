@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
-from necsora_core import create_app
+from necsora_core import UsageMeter, create_app, usage_router
 from necsora_core.events import EventBus, broker_from_url
 from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
@@ -16,7 +16,7 @@ from sqlalchemy.orm import sessionmaker
 from . import COMPONENT, DESCRIPTION, MULTI_TENANT, SCHEMA, __version__, handlers
 from .api import identity
 from .db import make_engine, run_migrations
-from .models import event_tables
+from .models import event_tables, usage_tables
 from .settings import Settings
 
 logger = logging.getLogger(__name__)
@@ -33,6 +33,7 @@ def build_app(settings: Settings | None = None) -> FastAPI:
         multi_tenant=MULTI_TENANT,
     )
     handlers.register(bus)
+    usage = UsageMeter(engine, usage_tables)
 
     def database_ready() -> None:
         with engine.connect() as connection:
@@ -59,9 +60,11 @@ def build_app(settings: Settings | None = None) -> FastAPI:
         ready_checks={"database": database_ready},
         lifespan=lifespan,
         mcp=True,
+        usage=usage,
     )
     app.state.engine = engine
     app.state.session_factory = sessionmaker(engine, expire_on_commit=False)
     app.state.bus = bus
     app.include_router(identity.router, prefix="/v1")
+    app.include_router(usage_router(COMPONENT), prefix="/v1")
     return app

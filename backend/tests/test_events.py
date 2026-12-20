@@ -30,40 +30,29 @@ def outbox(client):
 
 
 def scenario(client, headers):
-    org = client.post(
-        "/v1/organizations", json={"slug": "acme", "name": "Acme"}, headers=headers
-    ).json()
+    base = "/v1/tenants/fit-point"
     ada = client.post(
-        "/v1/users", json={"email": "a@example.test", "displayName": "Ada"}, headers=headers
-    ).json()
-    client.put(
-        f"/v1/organizations/{org['id']}/members/{ada['id']}",
-        json={"role": "member"},
+        f"{base}/users",
+        json={"email": "a@example.test", "displayName": "Ada", "role": "admin"},
         headers=headers,
-    )
+    ).json()
     agent = client.post(
-        "/v1/agent-clients",
-        json={
-            "organizationId": org["id"],
-            "ownerUserId": ada["id"],
-            "name": "bot",
-            "scopes": ["necsora-catalog:read"],
-        },
+        f"{base}/agent-clients",
+        json={"ownerUserId": ada["id"], "name": "bot", "scopes": ["necsora-catalog:read"]},
         headers=headers,
     ).json()
-    client.post(f"/v1/users/{ada['id']}/deactivation", headers=headers)
-    return org, ada, agent
+    client.post(f"{base}/users/{ada['id']}/deactivation", headers=headers)
+    return ada, agent
 
 
 def test_changes_publish_events(client, auth):
-    headers = {**auth(auth.READ, auth.ADMIN), "X-Correlation-Id": "corr-42"}
-    org, ada, agent = scenario(client, headers)
+    headers = {**auth(auth.READ, auth.ADMIN, customer="marco"), "X-Correlation-Id": "corr-42"}
+    ada, agent = scenario(client, headers)
 
-    assert wait_until(lambda: len(published_events(client)) == 5)
+    assert wait_until(lambda: len(published_events(client)) == 4)
     events = published_events(client)
     component = client.app.state.component
     assert [e["type"].removeprefix(f"com.necsora.{component}.") for e in events] == [
-        "organization.created",
         "user.created",
         "agent-client.registered",
         "agent-client.revoked",  # the agent of the deactivated person
@@ -71,19 +60,16 @@ def test_changes_publish_events(client, auth):
     ]
     assert all(e["source"] == f"/{component}" for e in events)
     assert all(e["correlationid"] == "corr-42" for e in events)
-    assert events[0]["subject"] == org["id"]
-    assert events[2]["data"]["ownerUserId"] == ada["id"]
-    assert events[3]["data"] == {
-        "agentClientId": agent["id"],
-        "organizationId": org["id"],
-        "reason": "owner-deactivated",
-    }
+    assert all(e["customerid"] == "marco" and e["tenantid"] == "fit-point" for e in events)
+    assert events[0]["subject"] == ada["id"]
+    assert events[1]["data"]["ownerUserId"] == ada["id"]
+    assert events[2]["data"] == {"agentClientId": agent["id"], "reason": "owner-deactivated"}
     assert all(row["published_at"] is not None for row in outbox(client))
 
 
 def test_event_data_matches_declared_schemas(client, auth):
     scenario(client, auth(auth.READ, auth.ADMIN))
-    assert wait_until(lambda: len(published_events(client)) == 5)
+    assert wait_until(lambda: len(published_events(client)) == 4)
     for event in published_events(client):
         name = event["type"].split(".", 3)[3]  # agent-client.registered
         schema = json.loads((EVENTS_DIR / f"{name}.json").read_text(encoding="utf-8"))
@@ -92,15 +78,16 @@ def test_event_data_matches_declared_schemas(client, auth):
 
 def test_failed_request_publishes_nothing(client, auth):
     headers = auth(auth.ADMIN)
-    client.post("/v1/organizations", json={"slug": "Bad Slug", "name": "x"}, headers=headers)  # 422
-    client.post("/v1/users/01ARZ3NDEKTSV4RRFFQ69G5FAV/deactivation", headers=headers)  # 404
+    base = "/v1/tenants/fit-point"
+    client.post(f"{base}/users", json={"email": "nope", "displayName": "x"}, headers=headers)  # 422
+    client.post(f"{base}/users/01ARZ3NDEKTSV4RRFFQ69G5FAV/deactivation", headers=headers)  # 404
     assert outbox(client) == []
 
 
 def test_repeated_changes_publish_once(client, auth):
     headers = auth(auth.READ, auth.ADMIN)
-    _, ada, _ = scenario(client, headers)
-    client.post(f"/v1/users/{ada['id']}/deactivation", headers=headers)  # already deactivated
-    assert wait_until(lambda: len(published_events(client)) == 5)
+    ada, _ = scenario(client, headers)
+    client.post(f"/v1/tenants/fit-point/users/{ada['id']}/deactivation", headers=headers)  # again
+    assert wait_until(lambda: len(published_events(client)) == 4)
     time.sleep(0.2)
-    assert len(published_events(client)) == 5
+    assert len(published_events(client)) == 4

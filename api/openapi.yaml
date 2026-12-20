@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: necsora-identity
-  version: 0.1.0
+  version: 0.2.0
   description: Organizations, users, roles and agent clients of a Necsora installation, linked to an external
     identity provider
   license:
@@ -12,120 +12,32 @@ servers:
 security:
 - bearer: []
 tags:
-- name: organizations
-  description: Organizations of the installation
 - name: users
-  description: People, linked to the identity provider by their subject
-- name: members
-  description: Who belongs to which organization, with which role
+  description: People of a tenant and their role, linked to the identity provider by their subject
 - name: agent-clients
-  description: Agents that act in an organization on behalf of a person
+  description: Agents that act in a tenant on behalf of a person
+- name: usage
+  description: The caller's own usage, hour by hour
 paths:
-  /v1/organizations:
+  /v1/tenants/{tenantId}/users:
     post:
       tags:
-      - organizations
-      summary: Create an organization
-      description: Requires scope `necsora-identity:admin`. The slug is unique.
-      operationId: createOrganization
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/OrganizationCreate'
-      responses:
-        '201':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/OrganizationOut'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-    get:
-      tags:
-      - organizations
-      summary: List organizations
-      description: Requires scope `necsora-identity:read`. Sorted by id (creation order).
-      operationId: listOrganizations
+      - users
+      summary: Create a user in a tenant
+      description: 'Requires scope `necsora-identity:admin`. Email and external subject are unique within
+
+        the tenant; the same person can exist in several tenants.'
+      operationId: createUser
       parameters:
-      - name: limit
-        in: query
-        required: false
-        schema:
-          type: integer
-          maximum: 200
-          minimum: 1
-          default: 50
-          title: Limit
-      - name: cursor
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: string
-            maxLength: 26
-          - type: 'null'
-          title: Cursor
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/OrganizationPage'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-  /v1/organizations/{organization_id}:
-    get:
-      tags:
-      - organizations
-      summary: Get an organization
-      operationId: getOrganization
-      parameters:
-      - name: organization_id
+      - name: tenantId
         in: path
         required: true
         schema:
           type: string
-          minLength: 26
-          maxLength: 26
-          title: Organization Id
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/OrganizationOut'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-  /v1/users:
-    post:
-      tags:
-      - users
-      summary: Create a user
-      description: Requires scope `necsora-identity:admin`. Email and external subject are unique.
-      operationId: createUser
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+          title: Tenantid
+        description: Application tenant, chosen by the calling application
       requestBody:
         required: true
         content:
@@ -145,6 +57,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -152,10 +66,19 @@ paths:
     get:
       tags:
       - users
-      summary: List or find users
+      summary: List or find the users of a tenant
       description: Requires scope `necsora-identity:read`. Filters combine with AND.
       operationId: listUsers
       parameters:
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+          title: Tenantid
+        description: Application tenant, chosen by the calling application
       - name: email
         in: query
         required: false
@@ -176,17 +99,30 @@ paths:
           description: Find the person behind an identity-provider `sub`
           title: Externalsubject
         description: Find the person behind an identity-provider `sub`
-      - name: organizationId
+      - name: role
         in: query
         required: false
         schema:
           anyOf:
-          - type: string
-            maxLength: 26
+          - enum:
+            - owner
+            - admin
+            - member
+            - viewer
+            type: string
           - type: 'null'
-          description: Only members of this organization
-          title: Organizationid
-        description: Only members of this organization
+          title: Role
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - active
+            - deactivated
+            type: string
+          - type: 'null'
+          title: Status
       - name: limit
         in: query
         required: false
@@ -216,9 +152,11 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationError'
-  /v1/users/{user_id}:
+  /v1/tenants/{tenantId}/users/{user_id}:
     get:
       tags:
       - users
@@ -233,6 +171,15 @@ paths:
           minLength: 26
           maxLength: 26
           title: User Id
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+          title: Tenantid
+        description: Application tenant, chosen by the calling application
       responses:
         '200':
           description: Successful Response
@@ -251,7 +198,8 @@ paths:
     patch:
       tags:
       - users
-      summary: Update a user's name or external subject
+      summary: Update a user's name, role or external subject
+      description: Requires scope `necsora-identity:admin`. The last active owner cannot be demoted.
       operationId: updateUser
       parameters:
       - name: user_id
@@ -262,6 +210,15 @@ paths:
           minLength: 26
           maxLength: 26
           title: User Id
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+          title: Tenantid
+        description: Application tenant, chosen by the calling application
       requestBody:
         required: true
         content:
@@ -287,15 +244,16 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationError'
-  /v1/users/{user_id}/deactivation:
+  /v1/tenants/{tenantId}/users/{user_id}/deactivation:
     post:
       tags:
       - users
       summary: Deactivate a user
-      description: 'Requires scope `necsora-identity:admin`. Also revokes the agents the person owns,
-        so
+      description: 'Requires scope `necsora-identity:admin`. Also revokes the agents the person owns in
 
-        nothing keeps acting for someone who is no longer here. Safe to repeat.'
+        this tenant, so nothing keeps acting for someone who is no longer there. The last active
+
+        owner cannot be deactivated. Safe to repeat.'
       operationId: deactivateUser
       parameters:
       - name: user_id
@@ -306,6 +264,15 @@ paths:
           minLength: 26
           maxLength: 26
           title: User Id
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+          title: Tenantid
+        description: Application tenant, chosen by the calling application
       responses:
         '200':
           description: Successful Response
@@ -319,136 +286,31 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-  /v1/organizations/{organization_id}/members:
-    get:
-      tags:
-      - members
-      summary: List the members of an organization
-      operationId: listMembers
-      parameters:
-      - name: organization_id
-        in: path
-        required: true
-        schema:
-          type: string
-          minLength: 26
-          maxLength: 26
-          title: Organization Id
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MemberList'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-  /v1/organizations/{organization_id}/members/{user_id}:
-    put:
-      tags:
-      - members
-      summary: Add a user to an organization, or change their role
-      description: Requires scope `necsora-identity:admin`. The last owner cannot be demoted.
-      operationId: setMemberRole
-      parameters:
-      - name: organization_id
-        in: path
-        required: true
-        schema:
-          type: string
-          minLength: 26
-          maxLength: 26
-          title: Organization Id
-      - name: user_id
-        in: path
-        required: true
-        schema:
-          type: string
-          minLength: 26
-          maxLength: 26
-          title: User Id
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/MemberRole'
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MemberOut'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationError'
-    delete:
-      tags:
-      - members
-      summary: Remove a user from an organization
-      description: 'Requires scope `necsora-identity:admin`. The last owner cannot be removed, and the
-
-        person''s agents in that organization are revoked.'
-      operationId: removeMember
-      parameters:
-      - name: organization_id
-        in: path
-        required: true
-        schema:
-          type: string
-          minLength: 26
-          maxLength: 26
-          title: Organization Id
-      - name: user_id
-        in: path
-        required: true
-        schema:
-          type: string
-          minLength: 26
-          maxLength: 26
-          title: User Id
-      responses:
-        '204':
-          description: Successful Response
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-  /v1/agent-clients:
+  /v1/tenants/{tenantId}/agent-clients:
     post:
       tags:
       - agent-clients
-      summary: Register an agent that acts in an organization
-      description: 'Requires scope `necsora-identity:admin`. The owner must be an active member of the
+      summary: Register an agent that acts in a tenant
+      description: 'Requires scope `necsora-identity:admin`. The owner must be an active user of the
 
-        organization; the agent can never hold more than the scopes listed here. The agent''s
+        tenant; the agent can never hold more than the scopes listed here. The agent''s credentials
 
-        credentials come from the identity provider, not from this component.'
+        come from the identity provider, not from this component.'
       operationId: registerAgentClient
+      parameters:
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+          title: Tenantid
+        description: Application tenant, chosen by the calling application
       requestBody:
         required: true
         content:
@@ -477,19 +339,19 @@ paths:
     get:
       tags:
       - agent-clients
-      summary: List agents
+      summary: List the agents of a tenant
       description: Requires scope `necsora-identity:read`. Filters combine with AND.
       operationId: listAgentClients
       parameters:
-      - name: organizationId
-        in: query
-        required: false
+      - name: tenantId
+        in: path
+        required: true
         schema:
-          anyOf:
-          - type: string
-            maxLength: 26
-          - type: 'null'
-          title: Organizationid
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+          title: Tenantid
+        description: Application tenant, chosen by the calling application
       - name: ownerUserId
         in: query
         required: false
@@ -539,9 +401,11 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationError'
-  /v1/agent-clients/{agent_client_id}:
+  /v1/tenants/{tenantId}/agent-clients/{agent_client_id}:
     get:
       tags:
       - agent-clients
@@ -556,6 +420,15 @@ paths:
           minLength: 26
           maxLength: 26
           title: Agent Client Id
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+          title: Tenantid
+        description: Application tenant, chosen by the calling application
       responses:
         '200':
           description: Successful Response
@@ -571,7 +444,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationError'
-  /v1/agent-clients/{agent_client_id}/revocation:
+  /v1/tenants/{tenantId}/agent-clients/{agent_client_id}/revocation:
     post:
       tags:
       - agent-clients
@@ -587,6 +460,15 @@ paths:
           minLength: 26
           maxLength: 26
           title: Agent Client Id
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+          title: Tenantid
+        description: Application tenant, chosen by the calling application
       responses:
         '200':
           description: Successful Response
@@ -602,6 +484,58 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /v1/usage:
+    get:
+      tags:
+      - usage
+      summary: Get your usage, hour by hour
+      description: Requires scope `<component>:read`. Only the caller's customer tenant is visible.
+      operationId: getUsage
+      parameters:
+      - name: tenantId
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Tenantid
+      - name: from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: From
+      - name: to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: To
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Getusage
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      x-necsora-account-level: true
+      x-necsora-read-only: true
 components:
   securitySchemes:
     bearer:
@@ -612,11 +546,6 @@ components:
   schemas:
     AgentClientCreate:
       properties:
-        organizationId:
-          type: string
-          maxLength: 26
-          minLength: 26
-          title: Organizationid
         ownerUserId:
           type: string
           maxLength: 26
@@ -646,7 +575,6 @@ components:
           title: Scopes
       type: object
       required:
-      - organizationId
       - ownerUserId
       - name
       - scopes
@@ -656,9 +584,6 @@ components:
         id:
           type: string
           title: Id
-        organizationId:
-          type: string
-          title: Organizationid
         ownerUserId:
           type: string
           title: Owneruserid
@@ -694,7 +619,6 @@ components:
       type: object
       required:
       - id
-      - organizationId
       - ownerUserId
       - name
       - description
@@ -719,141 +643,27 @@ components:
       required:
       - items
       title: AgentClientPage
-    MemberList:
-      properties:
-        items:
-          items:
-            $ref: '#/components/schemas/MemberOut'
-          type: array
-          title: Items
-      type: object
-      required:
-      - items
-      title: MemberList
-    MemberOut:
-      properties:
-        organizationId:
-          type: string
-          title: Organizationid
-        userId:
-          type: string
-          title: Userid
-        role:
-          type: string
-          enum:
-          - owner
-          - admin
-          - member
-          - viewer
-          title: Role
-        email:
-          type: string
-          title: Email
-        displayName:
-          type: string
-          title: Displayname
-        createdAt:
-          type: string
-          format: date-time
-          title: Createdat
-      type: object
-      required:
-      - organizationId
-      - userId
-      - role
-      - email
-      - displayName
-      - createdAt
-      title: MemberOut
-    MemberRole:
-      properties:
-        role:
-          type: string
-          enum:
-          - owner
-          - admin
-          - member
-          - viewer
-          title: Role
-      type: object
-      required:
-      - role
-      title: MemberRole
-    OrganizationCreate:
-      properties:
-        slug:
-          type: string
-          maxLength: 64
-          minLength: 2
-          pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
-          title: Slug
-        name:
-          type: string
-          maxLength: 200
-          minLength: 1
-          title: Name
-      type: object
-      required:
-      - slug
-      - name
-      title: OrganizationCreate
-    OrganizationOut:
-      properties:
-        id:
-          type: string
-          title: Id
-        slug:
-          type: string
-          title: Slug
-        name:
-          type: string
-          title: Name
-        status:
-          type: string
-          enum:
-          - active
-          - suspended
-          title: Status
-        createdAt:
-          type: string
-          format: date-time
-          title: Createdat
-      type: object
-      required:
-      - id
-      - slug
-      - name
-      - status
-      - createdAt
-      title: OrganizationOut
-    OrganizationPage:
-      properties:
-        items:
-          items:
-            $ref: '#/components/schemas/OrganizationOut'
-          type: array
-          title: Items
-        nextCursor:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Nextcursor
-      type: object
-      required:
-      - items
-      title: OrganizationPage
     UserCreate:
       properties:
         email:
           type: string
           maxLength: 320
-          pattern: ^[^@\s]+@[^@\s]+\.[^@\s]+$
+          pattern: ^[^@ \t\r\n]+@[^@ \t\r\n]+\.[^@ \t\r\n]+$
           title: Email
         displayName:
           type: string
           maxLength: 200
           minLength: 1
           title: Displayname
+        role:
+          type: string
+          enum:
+          - owner
+          - admin
+          - member
+          - viewer
+          title: Role
+          default: member
         externalSubject:
           anyOf:
           - type: string
@@ -878,6 +688,14 @@ components:
         displayName:
           type: string
           title: Displayname
+        role:
+          type: string
+          enum:
+          - owner
+          - admin
+          - member
+          - viewer
+          title: Role
         externalSubject:
           anyOf:
           - type: string
@@ -904,6 +722,7 @@ components:
       - id
       - email
       - displayName
+      - role
       - externalSubject
       - status
       - createdAt
@@ -934,6 +753,16 @@ components:
             minLength: 1
           - type: 'null'
           title: Displayname
+        role:
+          anyOf:
+          - type: string
+            enum:
+            - owner
+            - admin
+            - member
+            - viewer
+          - type: 'null'
+          title: Role
         externalSubject:
           anyOf:
           - type: string

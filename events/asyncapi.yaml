@@ -1,17 +1,12 @@
 asyncapi: 3.0.0
 info:
   title: necsora-identity events
-  version: 0.1.0
+  version: 0.2.0
   description: >
-    Events published by necsora-identity. Every message is a CloudEvents 1.0 envelope
+    Events published by necsora-identity. `customerid` is the customer tenant and `tenantid` the application tenant. Every message is a CloudEvents 1.0 envelope
     (structured JSON) as defined by the Necsora conventions; the schemas below describe `data`.
 
 channels:
-  organizationCreated:
-    address: necsora.necsora-identity.organization.created
-    messages:
-      organizationCreated:
-        $ref: "#/components/messages/organizationCreated"
   userCreated:
     address: necsora.necsora-identity.user.created
     messages:
@@ -34,10 +29,6 @@ channels:
         $ref: "#/components/messages/agentClientRevoked"
 
 operations:
-  publishOrganizationCreated:
-    action: send
-    channel:
-      $ref: "#/channels/organizationCreated"
   publishUserCreated:
     action: send
     channel:
@@ -57,11 +48,6 @@ operations:
 
 components:
   messages:
-    organizationCreated:
-      name: com.necsora.necsora-identity.organization.created
-      contentType: application/cloudevents+json
-      payload:
-        $ref: "./organization.created.json"
     userCreated:
       name: com.necsora.necsora-identity.user.created
       contentType: application/cloudevents+json

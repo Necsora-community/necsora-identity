@@ -4,7 +4,6 @@
   "type": "object",
   "required": [
     "agentClientId",
-    "organizationId",
     "ownerUserId",
     "name",
     "scopes"
@@ -13,9 +12,6 @@
     "agentClientId": {
       "type": "string",
       "description": "ULID of the agent client"
-    },
-    "organizationId": {
-      "type": "string"
     },
     "ownerUserId": {
       "type": "string",

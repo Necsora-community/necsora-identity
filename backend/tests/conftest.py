@@ -47,10 +47,10 @@ def multi_tenant() -> bool:
 
 @pytest.fixture
 def auth(issuer):
-    """auth(scopes, tenant=...) -> headers with a valid bearer token."""
+    """auth(scopes, customer=...) -> headers with a valid bearer token."""
 
-    def make(*scopes: str, tenant: str = "tenant-a", subject: str = "user-1"):
-        return issuer.headers(subject, scopes=scopes, tenant=tenant)
+    def make(*scopes: str, customer: str = "customer-a", subject: str = "user-1"):
+        return issuer.headers(subject, scopes=scopes, customer=customer)
 
     make.READ = READ
     make.ADMIN = ADMIN

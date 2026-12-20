@@ -8,7 +8,7 @@ DESCRIPTION = (
     "linked to an external identity provider"
 )
 SCHEMA = "necsora_identity"
-MULTI_TENANT = False
+MULTI_TENANT = True
 
 try:
     __version__ = version(COMPONENT)

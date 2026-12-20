@@ -4,7 +4,7 @@ One server, one environment (for example `test`): identity and its own Postgres.
 
 ```bash
 git clone https://github.com/Necsora-community/necsora-identity && cd necsora-identity
-git checkout v0.1.0
+git checkout v0.2.0
 cd deploy && cp .env.example .env && chmod 600 .env     # fill in the values
 docker compose up -d --build
 curl http://127.0.0.1:8082/ready

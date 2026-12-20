@@ -1,7 +1,8 @@
 from datetime import UTC, datetime
 
+from necsora_core import UsageTables
 from necsora_core.events import EventTables
-from sqlalchemy import JSON, DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, String, Text, UniqueConstraint
 from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
@@ -32,64 +33,58 @@ class Base(DeclarativeBase):
 
 # Outbox and processed-events tables, in the component schema (see migration 0002).
 event_tables = EventTables(Base.metadata)
+# Hourly usage per customer and tenant, in the component schema (see migration 0003).
+usage_tables = UsageTables(Base.metadata)
 
 
 ROLES = ("owner", "admin", "member", "viewer")
-ORG_STATUSES = ("active", "suspended")
 USER_STATUSES = ("active", "deactivated")
 CLIENT_STATUSES = ("active", "revoked")
 
-
-class Organization(Base):
-    __tablename__ = "organizations"
-
-    id: Mapped[str] = mapped_column(String(26), primary_key=True)
-    slug: Mapped[str] = mapped_column(String(64), unique=True)
-    name: Mapped[str] = mapped_column(String(200))
-    status: Mapped[str] = mapped_column(String(12), default="active")  # ORG_STATUSES
-    created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+# Every row belongs to an application tenant of a customer: the customer comes from the token
+# (the `tid` claim), the tenant from the path. They are always used together.
 
 
 class User(Base):
-    """A person. ``external_subject`` is the ``sub`` the external identity provider gives them."""
+    """A person in one tenant, with their role there.
+
+    ``external_subject`` is the ``sub`` the external identity provider gives them. The same
+    person can exist in several tenants: email and subject are unique per tenant."""
 
     __tablename__ = "users"
+    __table_args__ = (
+        UniqueConstraint("customer_id", "tenant_id", "email", name="uq_user_email"),
+        UniqueConstraint("customer_id", "tenant_id", "external_subject", name="uq_user_subject"),
+        Index("ix_users_tenant", "customer_id", "tenant_id", "id"),
+    )
 
     id: Mapped[str] = mapped_column(String(26), primary_key=True)
-    email: Mapped[str] = mapped_column(String(320), unique=True)
+    customer_id: Mapped[str] = mapped_column(String(64))
+    tenant_id: Mapped[str] = mapped_column(String(64))
+    email: Mapped[str] = mapped_column(String(320))
     display_name: Mapped[str] = mapped_column(String(200))
-    external_subject: Mapped[str | None] = mapped_column(String(200), unique=True)
+    external_subject: Mapped[str | None] = mapped_column(String(200))
+    role: Mapped[str] = mapped_column(String(10))  # ROLES
     status: Mapped[str] = mapped_column(String(12), default="active")  # USER_STATUSES
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
     deactivated_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
 
 
-class Membership(Base):
-    __tablename__ = "memberships"
-    __table_args__ = (UniqueConstraint("organization_id", "user_id", name="uq_membership"),)
-
-    id: Mapped[str] = mapped_column(String(26), primary_key=True)
-    organization_id: Mapped[str] = mapped_column(
-        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
-    )
-    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    role: Mapped[str] = mapped_column(String(10))  # ROLES
-    created_at: Mapped[datetime] = mapped_column(UTCDateTime())
-
-
 class AgentClient(Base):
-    """An agent allowed to act in an organization with the listed scopes, on behalf of a person.
+    """An agent allowed to act in a tenant with the listed scopes, on behalf of a person.
 
     Credentials are not stored here: tokens come from the external identity provider.
     """
 
     __tablename__ = "agent_clients"
-    __table_args__ = (UniqueConstraint("organization_id", "name", name="uq_agent_client_name"),)
+    __table_args__ = (
+        UniqueConstraint("customer_id", "tenant_id", "name", name="uq_agent_client_name"),
+        Index("ix_agent_clients_tenant", "customer_id", "tenant_id", "id"),
+    )
 
     id: Mapped[str] = mapped_column(String(26), primary_key=True)
-    organization_id: Mapped[str] = mapped_column(
-        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
-    )
+    customer_id: Mapped[str] = mapped_column(String(64))
+    tenant_id: Mapped[str] = mapped_column(String(64))
     owner_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     name: Mapped[str] = mapped_column(String(100))
     description: Mapped[str | None] = mapped_column(Text)

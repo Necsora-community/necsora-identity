@@ -4,16 +4,12 @@
   "type": "object",
   "required": [
     "agentClientId",
-    "organizationId",
     "reason"
   ],
   "properties": {
     "agentClientId": {
       "type": "string",
       "description": "ULID of the agent client"
-    },
-    "organizationId": {
-      "type": "string"
     },
     "reason": {
       "type": "string",

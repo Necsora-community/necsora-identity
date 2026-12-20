@@ -1,5 +1,7 @@
 import pytest
 
+T = "/v1/tenants/fit-point"
+
 
 @pytest.fixture
 def admin(auth):
@@ -11,268 +13,237 @@ def make(client, admin):
     """Small builders for the objects the tests need."""
 
     class Make:
-        def org(self, slug="acme", name="Acme"):
-            response = client.post(
-                "/v1/organizations", json={"slug": slug, "name": name}, headers=admin
-            )
-            assert response.status_code == 201, response.text
-            return response.json()
-
-        def user(self, email="ada@example.test", name="Ada", **extra):
+        def user(
+            self, email="ada@example.test", name="Ada", *, tenant="fit-point", headers=None, **extra
+        ):
             body = {"email": email, "displayName": name, **extra}
-            response = client.post("/v1/users", json=body, headers=admin)
+            response = client.post(
+                f"/v1/tenants/{tenant}/users", json=body, headers=headers or admin
+            )
             assert response.status_code == 201, response.text
             return response.json()
 
-        def member(self, org, user, role="member"):
-            response = client.put(
-                f"/v1/organizations/{org['id']}/members/{user['id']}",
-                json={"role": role},
-                headers=admin,
-            )
-            assert response.status_code == 200, response.text
-            return response.json()
-
-        def agent(self, org, owner, name="support-bot", scopes=("necsora-catalog:read",)):
+        def agent(
+            self, owner, name="support-bot", scopes=("necsora-catalog:read",), tenant="fit-point"
+        ):
             return client.post(
-                "/v1/agent-clients",
-                json={
-                    "organizationId": org["id"],
-                    "ownerUserId": owner["id"],
-                    "name": name,
-                    "scopes": list(scopes),
-                },
+                f"/v1/tenants/{tenant}/agent-clients",
+                json={"ownerUserId": owner["id"], "name": name, "scopes": list(scopes)},
                 headers=admin,
             )
 
     return Make()
 
 
-def test_organizations(client, admin, make):
-    org = make.org()
-    assert set(org) == {"id", "slug", "name", "status", "createdAt"}
-    assert org["status"] == "active"
-    assert client.get(f"/v1/organizations/{org['id']}", headers=admin).json() == org
-    assert client.get("/v1/organizations", headers=admin).json() == {
-        "items": [org],
-        "nextCursor": None,
-    }
+def test_a_tenant_needs_no_setup(client, admin, make):
+    user = make.user(tenant="never-registered")
+    assert set(user) == {
+        "id", "email", "displayName", "role", "externalSubject",
+        "status", "createdAt", "deactivatedAt",
+    }  # fmt: skip
+    assert user["role"] == "member" and user["status"] == "active"
+    found = client.get("/v1/tenants/never-registered/users", headers=admin).json()
+    assert [u["id"] for u in found["items"]] == [user["id"]]
 
 
-def test_organization_slug_is_unique_and_validated(client, admin, make):
-    make.org("acme")
-    duplicate = client.post("/v1/organizations", json={"slug": "acme", "name": "X"}, headers=admin)
-    assert duplicate.status_code == 409
-    for bad in ("Acme", "a", "-acme", "acme_corp"):
-        response = client.post("/v1/organizations", json={"slug": bad, "name": "X"}, headers=admin)
+def test_tenants_are_isolated(client, admin, make):
+    ada = make.user(tenant="gym-a")
+    assert client.get(f"/v1/tenants/gym-b/users/{ada['id']}", headers=admin).status_code == 404
+    assert client.get("/v1/tenants/gym-b/users", headers=admin).json()["items"] == []
+    assert (
+        client.post(f"/v1/tenants/gym-b/users/{ada['id']}/deactivation", headers=admin).status_code
+        == 404
+    )
+    assert make.agent(ada, tenant="gym-b").status_code == 404  # an owner of another tenant
+
+
+def test_the_same_tenant_id_under_two_customers_is_two_tenants(client, auth, make):
+    marco = auth(auth.READ, auth.ADMIN, customer="marco")
+    luisa = auth(auth.READ, auth.ADMIN, customer="luisa")
+    ada = make.user(headers=marco)
+    make.user(headers=luisa)  # the same email and tenant id: no conflict
+    assert [u["id"] for u in client.get(f"{T}/users", headers=marco).json()["items"]] == [ada["id"]]
+    assert client.get(f"{T}/users/{ada['id']}", headers=luisa).status_code == 404
+
+
+def test_same_person_can_be_in_two_tenants(client, admin, make):
+    first = make.user(tenant="gym-a", externalSubject="user_1")
+    second = make.user(tenant="gym-b", externalSubject="user_1")
+    assert first["id"] != second["id"]
+
+
+def test_email_is_lowercased_and_unique_within_a_tenant(client, admin, make):
+    user = make.user(email="Ada@Example.TEST")
+    assert user["email"] == "ada@example.test"
+    again = client.post(
+        f"{T}/users", json={"email": "ADA@example.test", "displayName": "Other"}, headers=admin
+    )
+    assert again.status_code == 409
+    assert (
+        client.get(f"{T}/users", params={"email": "ADA@example.test"}, headers=admin).json()[
+            "items"
+        ][0]["id"]
+        == user["id"]
+    )
+    for bad in ["nope", "a b@example.test", "a@b"]:
+        response = client.post(f"{T}/users", json={"email": bad, "displayName": "x"}, headers=admin)
         assert response.status_code == 422, bad
 
 
-def test_user_email_is_normalised_and_unique(client, admin, make):
-    user = make.user(email="  Ada@Example.TEST ")
-    assert user["email"] == "ada@example.test"
-    assert user["status"] == "active"
-    again = client.post(
-        "/v1/users", json={"email": "ADA@example.test", "displayName": "Other"}, headers=admin
-    )
-    assert again.status_code == 409
-    bad = client.post("/v1/users", json={"email": "nope", "displayName": "X"}, headers=admin)
-    assert bad.status_code == 422
-
-
 def test_find_a_person_by_identity_provider_subject(client, admin, make):
-    make.user("a@example.test", "A")
-    ada = make.user("b@example.test", "B", externalSubject="user_2abc")
-    found = client.get("/v1/users", params={"externalSubject": "user_2abc"}, headers=admin)
-    assert [u["id"] for u in found.json()["items"]] == [ada["id"]]
-    by_email = client.get("/v1/users", params={"email": "B@example.test"}, headers=admin)
-    assert [u["id"] for u in by_email.json()["items"]] == [ada["id"]]
-    nobody = client.get("/v1/users", params={"externalSubject": "user_none"}, headers=admin)
-    assert nobody.json()["items"] == []
+    make.user("a@example.test", externalSubject="user_2abc")
+    make.user("b@example.test", "Bob")
+    found = client.get(f"{T}/users", params={"externalSubject": "user_2abc"}, headers=admin).json()
+    assert [u["email"] for u in found["items"]] == ["a@example.test"]
 
 
-def test_external_subject_is_unique(client, admin, make):
-    make.user("a@example.test", "A", externalSubject="user_1")
-    other = make.user("b@example.test", "B")
-    clash = client.patch(
-        f"/v1/users/{other['id']}", json={"externalSubject": "user_1"}, headers=admin
-    )
-    assert clash.status_code == 409
-    ok = client.patch(
-        f"/v1/users/{other['id']}",
-        json={"externalSubject": "user_2", "displayName": "Bee"},
+def test_external_subject_is_unique_within_a_tenant(client, admin, make):
+    make.user("a@example.test", externalSubject="user_1")
+    duplicate = client.post(
+        f"{T}/users",
+        json={"email": "b@example.test", "displayName": "B", "externalSubject": "user_1"},
         headers=admin,
     )
-    assert ok.status_code == 200
-    assert (ok.json()["externalSubject"], ok.json()["displayName"]) == ("user_2", "Bee")
-
-
-def test_user_pagination(client, admin, make):
-    ids = [make.user(f"u{i}@example.test", f"U{i}")["id"] for i in range(5)]
-    seen, cursor = [], None
-    while True:
-        params = {"limit": 2, **({"cursor": cursor} if cursor else {})}
-        page = client.get("/v1/users", params=params, headers=admin).json()
-        seen += [u["id"] for u in page["items"]]
-        cursor = page["nextCursor"]
-        if cursor is None:
-            break
-    assert seen == ids
-
-
-def test_members_and_roles(client, admin, make):
-    org, ada, bob = (
-        make.org(),
-        make.user("a@example.test", "Ada"),
-        make.user("b@example.test", "Bob"),
+    assert duplicate.status_code == 409
+    other = make.user("b@example.test", "B")
+    patched = client.patch(
+        f"{T}/users/{other['id']}", json={"externalSubject": "user_1"}, headers=admin
     )
-    make.member(org, ada, "owner")
-    make.member(org, bob, "viewer")
-    changed = make.member(org, bob, "admin")  # same call changes the role
-    assert changed["role"] == "admin"
-    members = client.get(f"/v1/organizations/{org['id']}/members", headers=admin).json()["items"]
-    assert [(m["email"], m["role"]) for m in members] == [
-        ("a@example.test", "owner"),
-        ("b@example.test", "admin"),
-    ]
-    in_org = client.get("/v1/users", params={"organizationId": org["id"]}, headers=admin)
-    assert len(in_org.json()["items"]) == 2
-    assert (
-        client.put(
-            f"/v1/organizations/{org['id']}/members/{bob['id']}",
-            json={"role": "boss"},
-            headers=admin,
-        ).status_code
-        == 422
+    assert patched.status_code == 409
+
+
+def test_user_pagination_and_filters(client, admin, make):
+    for i in range(5):
+        make.user(f"u{i}@example.test", f"U{i}", role="admin" if i == 0 else "member")
+    page = client.get(f"{T}/users", params={"limit": 2}, headers=admin).json()
+    assert len(page["items"]) == 2 and page["nextCursor"]
+    rest = client.get(
+        f"{T}/users", params={"limit": 10, "cursor": page["nextCursor"]}, headers=admin
+    ).json()
+    assert len(rest["items"]) == 3 and rest["nextCursor"] is None
+    admins = client.get(f"{T}/users", params={"role": "admin"}, headers=admin).json()["items"]
+    assert [u["email"] for u in admins] == ["u0@example.test"]
+
+
+def test_update_user(client, admin, make):
+    user = make.user()
+    updated = client.patch(
+        f"{T}/users/{user['id']}", json={"displayName": "Ada L.", "role": "admin"}, headers=admin
     )
+    assert updated.status_code == 200
+    assert updated.json()["displayName"] == "Ada L." and updated.json()["role"] == "admin"
 
 
 def test_last_owner_is_protected(client, admin, make):
-    org, ada, bob = (
-        make.org(),
-        make.user("a@example.test", "Ada"),
-        make.user("b@example.test", "Bob"),
+    owner = make.user("o@example.test", "Owner", role="owner")
+    assert (
+        client.patch(f"{T}/users/{owner['id']}", json={"role": "member"}, headers=admin).status_code
+        == 409
     )
-    make.member(org, ada, "owner")
-    url = f"/v1/organizations/{org['id']}/members/{ada['id']}"
-    assert client.put(url, json={"role": "member"}, headers=admin).status_code == 409
-    assert client.delete(url, headers=admin).status_code == 409
-    make.member(org, bob, "owner")
-    assert client.put(url, json={"role": "member"}, headers=admin).status_code == 200
-
-
-def test_remove_member(client, admin, make):
-    org, ada = make.org(), make.user()
-    make.member(org, ada)
-    url = f"/v1/organizations/{org['id']}/members/{ada['id']}"
-    assert client.delete(url, headers=admin).status_code == 204
-    assert client.delete(url, headers=admin).status_code == 404
-
-
-def test_inactive_users_and_organizations_cannot_join(client, admin, make):
-    org, ada = make.org(), make.user()
-    client.post(f"/v1/users/{ada['id']}/deactivation", headers=admin)
-    url = f"/v1/organizations/{org['id']}/members/{ada['id']}"
-    assert client.put(url, json={"role": "member"}, headers=admin).status_code == 409
+    assert client.post(f"{T}/users/{owner['id']}/deactivation", headers=admin).status_code == 409
+    second = make.user("p@example.test", "Second", role="owner")
+    assert (
+        client.patch(f"{T}/users/{owner['id']}", json={"role": "member"}, headers=admin).status_code
+        == 200
+    )
+    assert client.post(f"{T}/users/{second['id']}/deactivation", headers=admin).status_code == 409
 
 
 def test_agent_client_lifecycle(client, admin, make):
-    org, ada = make.org(), make.user()
-    make.member(org, ada)
-    created = make.agent(org, ada, scopes=("necsora-catalog:read", "necsora-identity:read"))
-    assert created.status_code == 201
-    agent = created.json()
-    assert agent["status"] == "active"
-    assert agent["scopes"] == ["necsora-catalog:read", "necsora-identity:read"]  # sorted
-    assert agent["ownerUserId"] == ada["id"]
-
-    listed = client.get("/v1/agent-clients", params={"organizationId": org["id"]}, headers=admin)
-    assert [a["id"] for a in listed.json()["items"]] == [agent["id"]]
-
-    revoked = client.post(f"/v1/agent-clients/{agent['id']}/revocation", headers=admin)
-    assert revoked.status_code == 200
-    assert revoked.json()["status"] == "revoked"
-    assert revoked.json()["revokedAt"] is not None
-    again = client.post(f"/v1/agent-clients/{agent['id']}/revocation", headers=admin)
-    assert again.json()["revokedAt"] == revoked.json()["revokedAt"]  # repeating changes nothing
-
-    active = client.get("/v1/agent-clients", params={"status": "active"}, headers=admin)
-    assert active.json()["items"] == []
+    ada = make.user()
+    response = make.agent(ada, scopes=("necsora-catalog:read", "necsora-identity:read"))
+    assert response.status_code == 201, response.text
+    agent = response.json()
+    assert agent["ownerUserId"] == ada["id"] and agent["status"] == "active"
+    assert agent["scopes"] == ["necsora-catalog:read", "necsora-identity:read"]
+    assert client.get(f"{T}/agent-clients/{agent['id']}", headers=admin).json() == agent
+    listed = client.get(
+        f"{T}/agent-clients", params={"ownerUserId": ada["id"]}, headers=admin
+    ).json()
+    assert [a["id"] for a in listed["items"]] == [agent["id"]]
+    revoked = client.post(f"{T}/agent-clients/{agent['id']}/revocation", headers=admin).json()
+    assert revoked["status"] == "revoked" and revoked["revokedAt"]
+    again = client.post(f"{T}/agent-clients/{agent['id']}/revocation", headers=admin).json()
+    assert again["revokedAt"] == revoked["revokedAt"]
+    assert (
+        client.get(f"{T}/agent-clients", params={"status": "active"}, headers=admin).json()["items"]
+        == []
+    )
 
 
 def test_agent_client_rules(client, admin, make):
-    org, ada, outsider = (
-        make.org(),
-        make.user("a@example.test", "A"),
-        make.user("o@example.test", "O"),
-    )
-    make.member(org, ada)
-    assert make.agent(org, outsider).status_code == 409  # owner is not a member
-    assert make.agent(org, ada).status_code == 201
-    assert make.agent(org, ada).status_code == 409  # name already taken in the organization
-    for bad in ([], ["notascope"], ["a:b", "a:b"], ["UPPER:case"]):
-        assert make.agent(org, ada, name="x", scopes=bad).status_code == 422, bad
+    ada = make.user()
+    assert make.agent(ada).status_code == 201
+    assert make.agent(ada).status_code == 409  # name is unique within the tenant
+    assert make.agent(ada, name="other", scopes=("Not A Scope",)).status_code == 422
+    assert make.agent(ada, name="dup", scopes=("a:b", "a:b")).status_code == 422
+    assert make.agent({"id": "01ARZ3NDEKTSV4RRFFQ69G5FAV"}, name="ghost").status_code == 404
+    client.post(f"{T}/users/{ada['id']}/deactivation", headers=admin)
+    assert make.agent(ada, name="late").status_code == 409  # inactive owner
 
 
 def test_deactivating_a_person_revokes_their_agents(client, admin, make):
-    org, ada, bob = (
-        make.org(),
-        make.user("a@example.test", "Ada"),
-        make.user("b@example.test", "Bob"),
-    )
-    make.member(org, ada)
-    make.member(org, bob)
-    mine = make.agent(org, ada, name="mine").json()
-    theirs = make.agent(org, bob, name="theirs").json()
-
-    response = client.post(f"/v1/users/{ada['id']}/deactivation", headers=admin)
-    assert response.status_code == 200
-    assert response.json()["status"] == "deactivated"
+    ada = make.user()
+    bob = make.user("b@example.test", "Bob")
+    ada_agent = make.agent(ada, "ada-bot").json()
+    bob_agent = make.agent(bob, "bob-bot").json()
     assert (
-        client.get(f"/v1/agent-clients/{mine['id']}", headers=admin).json()["status"] == "revoked"
+        client.post(f"{T}/users/{ada['id']}/deactivation", headers=admin).json()["status"]
+        == "deactivated"
     )
     assert (
-        client.get(f"/v1/agent-clients/{theirs['id']}", headers=admin).json()["status"] == "active"
-    )
-    # repeating is harmless
-    assert client.post(f"/v1/users/{ada['id']}/deactivation", headers=admin).status_code == 200
-
-
-def test_removing_a_member_revokes_their_agents_there(client, admin, make):
-    org, other = make.org("acme"), make.org("globex")
-    ada, boss = make.user("a@example.test", "Ada"), make.user("b@example.test", "Boss")
-    make.member(org, boss, "owner")
-    make.member(org, ada)
-    make.member(other, ada)
-    here = make.agent(org, ada, name="here").json()
-    there = make.agent(other, ada, name="there").json()
-    client.delete(f"/v1/organizations/{org['id']}/members/{ada['id']}", headers=admin)
-    assert (
-        client.get(f"/v1/agent-clients/{here['id']}", headers=admin).json()["status"] == "revoked"
+        client.get(f"{T}/agent-clients/{ada_agent['id']}", headers=admin).json()["status"]
+        == "revoked"
     )
     assert (
-        client.get(f"/v1/agent-clients/{there['id']}", headers=admin).json()["status"] == "active"
+        client.get(f"{T}/agent-clients/{bob_agent['id']}", headers=admin).json()["status"]
+        == "active"
     )
 
 
 def test_requires_token(client):
-    response = client.get("/v1/organizations")
-    assert response.status_code == 401
-    assert response.headers["content-type"] == "application/problem+json"
+    assert client.get(f"{T}/users").status_code == 401
+    assert client.get(f"{T}/users", headers={"Authorization": "Bearer junk"}).status_code == 401
+
+
+def test_token_without_customer_tenant_is_refused(client, auth):
+    headers = auth(auth.READ, customer=None)
+    assert client.get(f"{T}/users", headers=headers).status_code == 403
 
 
 def test_read_scope_cannot_change_anything(client, auth, make):
-    org, ada = make.org(), make.user()
-    reader = auth(auth.READ)
-    assert client.get("/v1/organizations", headers=reader).status_code == 200
-    forbidden = client.post("/v1/organizations", json={"slug": "x1", "name": "X"}, headers=reader)
-    assert forbidden.status_code == 403
-    assert forbidden.json()["requiredScopes"] == [auth.ADMIN]
-    assert client.post(f"/v1/users/{ada['id']}/deactivation", headers=reader).status_code == 403
-    assert client.get(f"/v1/organizations/{org['id']}", headers=auth()).status_code == 403
+    ada = make.user()
+    read = auth(auth.READ)
+    assert client.get(f"{T}/users", headers=read).status_code == 200
+    body = {"email": "x@example.test", "displayName": "X"}
+    assert client.post(f"{T}/users", json=body, headers=read).status_code == 403
+    assert client.post(f"{T}/users/{ada['id']}/deactivation", headers=read).status_code == 403
+    assert client.get(f"{T}/users", headers=auth()).status_code == 403
+
+
+@pytest.mark.parametrize("bad", ["-x", "a b", "x" * 65])
+def test_tenant_id_is_validated(client, admin, bad):
+    assert client.get(f"/v1/tenants/{bad}/users", headers=admin).status_code in (404, 422)
 
 
 def test_not_found_is_problem(client, admin):
-    response = client.get("/v1/users/01ARZ3NDEKTSV4RRFFQ69G5FAV", headers=admin)
+    response = client.get(f"{T}/users/01ARZ3NDEKTSV4RRFFQ69G5FAV", headers=admin)
     assert response.status_code == 404
-    assert response.json()["type"] == "https://necsora.com/problems/not-found"
+    assert response.headers["content-type"].startswith("application/problem+json")
+
+
+def test_usage_is_counted_per_customer_and_tenant(client, auth, make):
+    marco = auth(auth.READ, auth.ADMIN, customer="marco")
+    luisa = auth(auth.READ, auth.ADMIN, customer="luisa")
+    make.user(headers=marco)
+    client.get("/v1/tenants/fit-point/users", headers=marco)
+    client.get("/v1/tenants/other-gym/users", headers=marco)
+    client.get("/v1/tenants/fit-point/users", headers=luisa)
+    items = client.get("/v1/usage", headers=marco).json()["items"]
+    by = {(i["tenantId"], i["operation"]): i["requests"] for i in items}
+    assert by[("fit-point", "GET /v1/tenants/{tenantId}/users")] == 1
+    assert by[("fit-point", "POST /v1/tenants/{tenantId}/users")] == 1
+    assert by[("other-gym", "GET /v1/tenants/{tenantId}/users")] == 1
+    assert all(i["operation"].startswith(("GET", "POST")) for i in items)
+    luisa_items = client.get("/v1/usage", headers=luisa).json()["items"]
+    assert sum(i["requests"] for i in luisa_items if "users" in i["operation"]) == 1

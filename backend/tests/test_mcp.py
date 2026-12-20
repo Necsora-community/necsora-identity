@@ -47,38 +47,48 @@ def test_tools_match_api_operations(server, auth):
 
     tools = with_mcp(server, auth(auth.READ), scenario)
     assert set(tools) == {
-        "createOrganization", "listOrganizations", "getOrganization",
         "createUser", "listUsers", "getUser", "updateUser", "deactivateUser",
-        "listMembers", "setMemberRole", "removeMember",
         "registerAgentClient", "listAgentClients", "getAgentClient", "revokeAgentClient",
+        "getUsage",
     }  # fmt: skip
     assert tools["listUsers"].annotations.read_only_hint is True
-    assert tools["removeMember"].annotations.destructive_hint is True
+    # the application tenant is a required argument of every tenant operation; for the
+    # account-level one it is only an optional filter
+    for name, tool in tools.items():
+        required = "tenantId" in tool.input_schema.get("required", [])
+        assert required is (name != "getUsage"), name
 
 
-def test_agent_registers_an_organization_and_finds_a_person(server, auth):
+def test_agent_registers_a_person_and_finds_them(server, auth):
     headers = auth(auth.READ, auth.ADMIN, subject="agent-1")
 
     async def scenario(client):
-        org = await client.call_tool(
-            "createOrganization", {"body": {"slug": "acme", "name": "Acme"}}
-        )
         user = await client.call_tool(
             "createUser",
-            {"body": {"email": "a@example.test", "displayName": "Ada", "externalSubject": "u1"}},
+            {
+                "tenantId": "fit-point",
+                "body": {"email": "a@example.test", "displayName": "Ada", "externalSubject": "u1"},
+            },
         )
-        found = await client.call_tool("listUsers", {"externalSubject": "u1"})
-        return org, user, found
+        found = await client.call_tool(
+            "listUsers", {"tenantId": "fit-point", "externalSubject": "u1"}
+        )
+        elsewhere = await client.call_tool(
+            "listUsers", {"tenantId": "other", "externalSubject": "u1"}
+        )
+        return user, found, elsewhere
 
-    org, user, found = with_mcp(server, headers, scenario)
-    assert org.is_error is False and user.is_error is False
+    user, found, elsewhere = with_mcp(server, headers, scenario)
+    assert user.is_error is False
     assert [u["id"] for u in found.structured_content["items"]] == [user.structured_content["id"]]
+    assert elsewhere.structured_content["items"] == []
 
 
 def test_agent_without_admin_scope_gets_problem(server, auth):
     async def scenario(client):
         return await client.call_tool(
-            "createOrganization", {"body": {"slug": "acme", "name": "Acme"}}
+            "createUser",
+            {"tenantId": "fit-point", "body": {"email": "a@example.test", "displayName": "Ada"}},
         )
 
     result = with_mcp(server, auth(auth.READ), scenario)

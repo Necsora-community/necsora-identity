@@ -4,7 +4,23 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-20
+
+Identity becomes multi-tenant, following `necsora-conventions` 0.5.0: every operation lives under `/v1/tenants/{tenantId}`, with the customer tenant taken from the token (`tid`).
+
+### Changed
+- **Breaking:** all paths are now `/v1/tenants/{tenantId}/...`; data is keyed by (customer tenant, application tenant) and a tenant needs no setup
+- **Breaking:** organizations and memberships are gone. A user belongs to one tenant and has a role there (`role` on the user); emails and external subjects are unique within a tenant
+- **Breaking:** the `organization.created` event and the `organizationId` field of the agent events are removed; events carry `customerid` and `tenantid`
+- Uses `necsora-core` 0.4.0; the email pattern no longer relies on `\s`
+
+### Added
+- Hourly usage per customer tenant, application tenant and operation (`usage_hourly`), and `getUsage` (`GET /v1/usage`) with the caller's own usage
+
+### Upgrade
+- Migration 0003 drops the 0.1.0 tables: 0.1.0 only ran in a test environment, so nothing is carried over
+
+## [0.1.0] - 2026-12-20
 
 ### Added
 - Organizations, users, memberships with roles (`owner`, `admin`, `member`, `viewer`) and agent clients with an accountable owner and a fixed list of scopes

@@ -1,19 +1,17 @@
 # necsora-identity
 
-Organizations, users, roles and agent clients of a Necsora installation, linked to an external identity provider
+Users, roles and agent clients per tenant, linked to an external identity provider
 
-> Status: `experimental` (v0.1). A [Necsora](https://necsora.com) component, generated from [component-template](https://github.com/Necsora-community/component-template).
+> Status: `experimental` (v0.2). A [Necsora](https://necsora.com) component, generated from [component-template](https://github.com/Necsora-community/component-template).
 
 ## Quickstart
 
 ```bash
 docker compose up --build
 curl http://localhost:8080/health
-curl -X POST http://localhost:8080/v1/organizations -H 'Content-Type: application/json' \
-  -d '{"slug": "acme", "name": "Acme"}'
-curl -X POST http://localhost:8080/v1/users -H 'Content-Type: application/json' \
+curl -X POST http://localhost:8080/v1/tenants/fit-point/users -H 'Content-Type: application/json' \
   -d '{"email": "ada@example.com", "displayName": "Ada", "externalSubject": "user_2abc"}'
-curl 'http://localhost:8080/v1/users?externalSubject=user_2abc'
+curl 'http://localhost:8080/v1/tenants/fit-point/users?externalSubject=user_2abc'
 ```
 
 `docker compose` starts the component with Postgres and NATS, with **authentication disabled** (`AUTH_MODE=none`), for local use only. Interactive API docs: http://localhost:8080/docs
@@ -27,38 +25,32 @@ make dev        # SQLite file, auth disabled, auto-reload
 
 ## What it does
 
-The directory of a Necsora installation: **organizations**, **users**, the **role** of each user in each organization (`owner`, `admin`, `member`, `viewer`) and the **agent clients** that act for them. An agent client belongs to an organization, has an accountable owner (an active member) and a fixed list of scopes it can never exceed.
+The directory of the people and agents of an application: **users**, the **role** each has (`owner`, `admin`, `member`, `viewer`) and the **agent clients** that act for them. An agent client has an accountable owner (an active user) and a fixed list of scopes it can never exceed.
 
-It does **not** sign anyone in or issue tokens: that is the job of an external identity provider (for example Clerk). Each user stores the provider's `sub` as `externalSubject`, so any component can turn a token into a person with `listUsers?externalSubject=...`.
+Everything lives in an **application tenant**, which the calling application chooses and passes in the path (`/v1/tenants/fit-point/users`). A tenant needs no setup: it exists as soon as something is stored under it. Data is keyed by the customer tenant of the token (`tid`, which the caller cannot choose) **and** the tenant of the path, so the same `fit-point` under two customers is two unrelated tenants. This component does not sign anyone in and does not issue tokens.
 
-Rules the component enforces:
-
-- Email addresses are lower-cased and unique; so are organization slugs and external subjects.
-- An organization always keeps at least one owner.
-- Only active users of an active organization can become members.
-- Deactivating a person revokes every agent they own; removing them from an organization revokes their agents there. Nothing keeps acting for someone who is no longer there.
+- Emails are lower-cased and unique **within a tenant**, and so are external subjects; the same person can exist in several tenants.
+- A tenant that has an owner keeps at least one active owner.
+- Deactivating a person revokes every agent they own in that tenant: nothing keeps acting for someone who is no longer there.
+- Every authenticated call is counted per hour, customer tenant, application tenant and operation (table `usage_hourly`); `getUsage` returns the caller's own usage.
 
 ## API
 
-The contract is [`api/openapi.yaml`](api/openapi.yaml) and is the source of truth: the test suite fails if the implementation diverges from it. Reading needs `necsora-identity:read`; every change needs `necsora-identity:admin`.
+The contract is [`api/openapi.yaml`](api/openapi.yaml) and is the source of truth: the test suite fails if the implementation diverges from it. Reading needs `necsora-identity:read`; every change needs `necsora-identity:admin`. The token must carry a customer tenant (`tid`).
 
 | Operation | Method and path | Scope |
 |---|---|---|
-| `createOrganization` | `POST /v1/organizations` | admin |
-| `listOrganizations`, `getOrganization` | `GET /v1/organizations[/{organizationId}]` | read |
-| `createUser` | `POST /v1/users` | admin |
-| `listUsers` | `GET /v1/users?email=&externalSubject=&organizationId=` | read |
-| `getUser` | `GET /v1/users/{userId}` | read |
-| `updateUser` | `PATCH /v1/users/{userId}` | admin |
-| `deactivateUser` | `POST /v1/users/{userId}/deactivation` | admin |
-| `listMembers` | `GET /v1/organizations/{organizationId}/members` | read |
-| `setMemberRole` | `PUT /v1/organizations/{organizationId}/members/{userId}` | admin |
-| `removeMember` | `DELETE /v1/organizations/{organizationId}/members/{userId}` | admin |
-| `registerAgentClient` | `POST /v1/agent-clients` | admin |
-| `listAgentClients`, `getAgentClient` | `GET /v1/agent-clients[/{agentClientId}]` | read |
-| `revokeAgentClient` | `POST /v1/agent-clients/{agentClientId}/revocation` | admin |
+| `createUser` | `POST /v1/tenants/{tenantId}/users` | admin |
+| `listUsers` | `GET /v1/tenants/{tenantId}/users?email=&externalSubject=&role=&status=` | read |
+| `getUser` | `GET /v1/tenants/{tenantId}/users/{userId}` | read |
+| `updateUser` | `PATCH /v1/tenants/{tenantId}/users/{userId}` | admin |
+| `deactivateUser` | `POST /v1/tenants/{tenantId}/users/{userId}/deactivation` | admin |
+| `registerAgentClient` | `POST /v1/tenants/{tenantId}/agent-clients` | admin |
+| `listAgentClients`, `getAgentClient` | `GET /v1/tenants/{tenantId}/agent-clients[/{agentClientId}]` | read |
+| `revokeAgentClient` | `POST /v1/tenants/{tenantId}/agent-clients/{agentClientId}/revocation` | admin |
+| `getUsage` | `GET /v1/usage?tenantId=&from=&to=` (account level) | read |
 
-Lists use cursor pagination (`limit`, `cursor`, `nextCursor`). Errors follow Problem Details (RFC 9457). The component is **single-tenant**: organizations are data, not tenants of the installation.
+Lists use cursor pagination (`limit`, `cursor`, `nextCursor`). Errors follow Problem Details (RFC 9457).
 
 ## Events
 
@@ -66,13 +58,12 @@ Published as CloudEvents through a transactional outbox (an event exists if and 
 
 | Type | Data schema |
 |---|---|
-| `com.necsora.necsora-identity.organization.created` | [`events/organization.created.json`](events/organization.created.json) |
 | `com.necsora.necsora-identity.user.created` | [`events/user.created.json`](events/user.created.json) |
 | `com.necsora.necsora-identity.user.deactivated` | [`events/user.deactivated.json`](events/user.deactivated.json) |
 | `com.necsora.necsora-identity.agent-client.registered` | [`events/agent-client.registered.json`](events/agent-client.registered.json) |
 | `com.necsora.necsora-identity.agent-client.revoked` | [`events/agent-client.revoked.json`](events/agent-client.revoked.json) |
 
-Full description in [`events/asyncapi.yaml`](events/asyncapi.yaml). To consume events from other components, add handlers in `backend/necsora_identity/handlers.py`: each runs at most once per event, in a transaction.
+Every event carries `customerid` and `tenantid`. Full description in [`events/asyncapi.yaml`](events/asyncapi.yaml). To consume events from other components, add handlers in `backend/necsora_identity/handlers.py`: each runs at most once per event, in a transaction.
 
 ## Use from an agent (MCP)
 

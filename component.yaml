@@ -2,15 +2,15 @@ apiVersion: necsora.com/v0
 kind: Component
 metadata:
   name: necsora-identity
-  version: 0.1.0
-  description: "Organizations, users, roles and agent clients of a Necsora installation, linked to an external identity provider"
+  version: 0.2.0
+  description: "Users, roles and agent clients per tenant, linked to an external identity provider"
   license: AGPL-3.0-only
   repository: https://github.com/Necsora-community/necsora-identity
   tags: [identity, users, organizations, roles, agents]
   maturity: experimental
 
 runtime:
-  image: ghcr.io/necsora-community/necsora-identity:0.1.0
+  image: ghcr.io/necsora-community/necsora-identity:0.2.0
   port: 8080
 
 provides:
@@ -18,9 +18,6 @@ provides:
     openapi: ./api/openapi.yaml
     basePath: /v1
   events:
-    - type: com.necsora.necsora-identity.organization.created
-      schema: ./events/organization.created.json
-      description: An organization was created
     - type: com.necsora.necsora-identity.user.created
       schema: ./events/user.created.json
       description: A user was created
@@ -29,7 +26,7 @@ provides:
       description: A user was deactivated; the agents they owned are revoked
     - type: com.necsora.necsora-identity.agent-client.registered
       schema: ./events/agent-client.registered.json
-      description: An agent was registered to act in an organization
+      description: An agent was registered to act in a tenant
     - type: com.necsora.necsora-identity.agent-client.revoked
       schema: ./events/agent-client.revoked.json
       description: An agent was revoked
@@ -54,19 +51,21 @@ security:
   scopes:
     - necsora-identity:read
     - necsora-identity:admin
-  tenancy: single
+  tenancy: multi
 
 agent:
   summary: >
-    Use this component to find out who exists in an installation and what they may do:
-    organizations, users, their role in each organization (owner, admin, member, viewer)
-    and the agents that act for them, each with an accountable owner and a fixed list of
-    scopes. Use it to resolve an identity-provider subject to a person (listUsers with
-    externalSubject), to see who belongs to an organization, and to register or revoke an
-    agent. It does not sign anyone in and does not issue tokens: those come from the
-    external identity provider. Deactivating a user revokes the agents they own.
+    Use this component to find out who exists in a tenant and what they may do: users, their
+    role (owner, admin, member, viewer) and the agents that act for them, each with an
+    accountable owner and a fixed list of scopes. Every call names the application tenant in
+    the path (/v1/tenants/{tenantId}/...), chosen by the calling application; a tenant needs
+    no setup, it exists as soon as something is stored under it. Use it to resolve an
+    identity-provider subject to a person (listUsers with externalSubject), to list the users
+    of a tenant, and to register or revoke an agent. It does not sign anyone in and does not
+    issue tokens: those come from the external identity provider. Deactivating a user revokes
+    the agents they own. getUsage returns the caller's own usage, hour by hour.
   examples:
-    - "Who are the members of the organization acme and what role does each have?"
-    - "Which person is behind the identity-provider subject user_2abc?"
-    - "Register the agent support-bot in acme, owned by Maria, with the scope necsora-catalog:read"
-    - "Which agents does Maria own, and are they still active?"
+    - "Who are the owners of the tenant fit-point and are they all active?"
+    - "Which person is behind the identity-provider subject user_2abc in the tenant fit-point?"
+    - "Register the agent support-bot in the tenant fit-point, owned by Maria, with the scope necsora-catalog:read"
+    - "How many requests did I make to this component yesterday, per tenant?"
