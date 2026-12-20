@@ -1,0 +1,49 @@
+# necsora-identity on a single server (one environment): identity + Postgres.
+# The image is built from this checkout, so it works while the GHCR package is private:
+#   git checkout v0.1.0 && cd deploy && cp .env.example .env   # fill in the values
+#   docker compose up -d --build
+# HTTPS is terminated in front of it (for example by a Cloudflare Tunnel pointing at the
+# address below).
+services:
+  identity:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    image: ghcr.io/necsora-community/necsora-identity:${IDENTITY_VERSION:-0.1.0}
+    restart: unless-stopped
+    environment:
+      DB_URL: postgresql://identity:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/identity
+      AUTH_MODE: oidc
+      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:?set OIDC_ISSUER_URL}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:-necsora-identity}
+      OIDC_JWKS_URL: ${OIDC_JWKS_URL:-}
+      BUS_URL: ${BUS_URL:-}
+      LOG_LEVEL: info
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      # The address a tunnel or reverse proxy points to.
+      - "${IDENTITY_BIND:-127.0.0.1}:${IDENTITY_PORT:-8082}:8080"
+    networks: [internal]
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: identity
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: identity
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U identity"]
+      interval: 5s
+      retries: 10
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    networks: [internal]
+
+networks:
+  internal:
+
+volumes:
+  db-data:

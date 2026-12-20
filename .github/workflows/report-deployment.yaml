@@ -1,0 +1,41 @@
+name: report-deployment
+
+# Tells the Necsora catalog where this component runs, so that agents can answer
+# "where does necsora-identity run?". Run it by hand after deploying (Actions -> Run workflow),
+# or call the same reusable workflow from the job that deploys.
+#
+# Needs the secret CATALOG_REPORT_KEY (repository or organization): the report key whose
+# SHA-256 is configured on the catalog.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Where it runs
+        type: choice
+        options: [test, production]
+        required: true
+      action:
+        description: report records the deployment, remove records that it is gone
+        type: choice
+        options: [report, remove]
+        default: report
+      version:
+        description: Deployed version (empty = the version in component.yaml of this ref)
+        type: string
+        default: ""
+      url:
+        description: Where it is reachable (optional)
+        type: string
+        default: ""
+
+jobs:
+  report:
+    uses: Necsora-community/necsora-workflows/.github/workflows/report-deployment.yaml@v0
+    with:
+      catalog-url: https://catalog.necsora.com
+      environment: ${{ inputs.environment }}
+      action: ${{ inputs.action }}
+      version: ${{ inputs.version }}
+      url: ${{ inputs.url }}
+    secrets:
+      catalog-token: ${{ secrets.CATALOG_REPORT_KEY }}
