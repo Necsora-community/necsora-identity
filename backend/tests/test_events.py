@@ -64,7 +64,8 @@ def test_changes_publish_events(client, auth):
     assert events[0]["subject"] == ada["id"]
     assert events[1]["data"]["ownerUserId"] == ada["id"]
     assert events[2]["data"] == {"agentClientId": agent["id"], "reason": "owner-deactivated"}
-    assert all(row["published_at"] is not None for row in outbox(client))
+    # The broker sees an event just before its outbox row is marked as published.
+    assert wait_until(lambda: all(row["published_at"] is not None for row in outbox(client)))
 
 
 def test_event_data_matches_declared_schemas(client, auth):
