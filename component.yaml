@@ -2,7 +2,7 @@ apiVersion: necsora.com/v0
 kind: Component
 metadata:
   name: necsora-identity
-  version: 0.2.0
+  version: 0.2.1
   description: "Users, roles and agent clients per tenant, linked to an external identity provider"
   license: AGPL-3.0-only
   repository: https://github.com/Necsora-community/necsora-identity
@@ -10,7 +10,7 @@ metadata:
   maturity: experimental
 
 runtime:
-  image: ghcr.io/necsora-community/necsora-identity:0.2.0
+  image: ghcr.io/necsora-community/necsora-identity:0.2.1
   port: 8080
 
 provides:

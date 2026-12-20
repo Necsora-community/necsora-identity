@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - 2026-12-20
+
+### Changed
+- Uses `necsora-core` 0.4.1, which sends a `User-Agent` when fetching the issuer's keys, so identity works behind Cloudflare without `OIDC_JWKS_URL`.
+
 ## [0.2.0] - 2026-12-20
 
 Identity becomes multi-tenant, following `necsora-conventions` 0.5.0: every operation lives under `/v1/tenants/{tenantId}`, with the customer tenant taken from the token (`tid`).
