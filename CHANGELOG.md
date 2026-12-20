@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-20
+
+### Added
+- Call log: every call to a `/v1` operation is kept in the new table `usage_calls` (migration `0004`): time, customer tenant, application tenant, user, agent token, operation, path, status, duration. Never the content. `listCalls` (`GET /v1/calls`) returns the caller's own calls, newest first, with filters and cursor paging. Rows are deleted after `USAGE_CALL_RETENTION_DAYS` (90 by default)
+
+### Changed
+- Uses `necsora-core` 0.6.0
+
 ## [0.2.1] - 2026-12-20
 
 ### Changed

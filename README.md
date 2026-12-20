@@ -32,7 +32,7 @@ Everything lives in an **application tenant**, which the calling application cho
 - Emails are lower-cased and unique **within a tenant**, and so are external subjects; the same person can exist in several tenants.
 - A tenant that has an owner keeps at least one active owner.
 - Deactivating a person revokes every agent they own in that tenant: nothing keeps acting for someone who is no longer there.
-- Every authenticated call is counted per hour, customer tenant, application tenant and operation (table `usage_hourly`); `getUsage` returns the caller's own usage.
+- Every authenticated call is counted per hour, customer tenant, application tenant and operation (table `usage_hourly`); `getUsage` returns the caller's own usage. Every call is also kept in the call log (table `usage_calls`: when, who, which operation and path, status, duration; never the content) for `USAGE_CALL_RETENTION_DAYS` (90 by default) and `listCalls` returns the caller's own, newest first.
 
 ## API
 
@@ -49,6 +49,7 @@ The contract is [`api/openapi.yaml`](api/openapi.yaml) and is the source of trut
 | `listAgentClients`, `getAgentClient` | `GET /v1/tenants/{tenantId}/agent-clients[/{agentClientId}]` | read |
 | `revokeAgentClient` | `POST /v1/tenants/{tenantId}/agent-clients/{agentClientId}/revocation` | admin |
 | `getUsage` | `GET /v1/usage?tenantId=&from=&to=` (account level) | read |
+| `listCalls` | `GET /v1/calls?tenantId=&operation=&status=&errorsOnly=&from=&to=&cursor=&limit=` (account level) | read |
 
 Lists use cursor pagination (`limit`, `cursor`, `nextCursor`). Errors follow Problem Details (RFC 9457).
 

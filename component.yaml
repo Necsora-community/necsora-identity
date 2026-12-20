@@ -2,7 +2,7 @@ apiVersion: necsora.com/v0
 kind: Component
 metadata:
   name: necsora-identity
-  version: 0.2.1
+  version: 0.3.0
   description: "Users, roles and agent clients per tenant, linked to an external identity provider"
   license: AGPL-3.0-only
   repository: https://github.com/Necsora-community/necsora-identity
@@ -10,7 +10,7 @@ metadata:
   maturity: experimental
 
 runtime:
-  image: ghcr.io/necsora-community/necsora-identity:0.2.1
+  image: ghcr.io/necsora-community/necsora-identity:0.3.0
   port: 8080
 
 provides:
@@ -63,9 +63,10 @@ agent:
     identity-provider subject to a person (listUsers with externalSubject), to list the users
     of a tenant, and to register or revoke an agent. It does not sign anyone in and does not
     issue tokens: those come from the external identity provider. Deactivating a user revokes
-    the agents they own. getUsage returns the caller's own usage, hour by hour.
+    the agents they own. getUsage returns the caller's own usage, hour by hour, and listCalls the log of its own calls (who made each one, when, which operation, the status), newest first.
   examples:
     - "Who are the owners of the tenant fit-point and are they all active?"
     - "Which person is behind the identity-provider subject user_2abc in the tenant fit-point?"
     - "Register the agent support-bot in the tenant fit-point, owned by Maria, with the scope necsora-catalog:read"
     - "How many requests did I make to this component yesterday, per tenant?"
+    - "Which calls to this component failed in the last hour, and which agent made them?"

@@ -536,6 +536,102 @@ paths:
           $ref: '#/components/responses/ValidationError'
       x-necsora-account-level: true
       x-necsora-read-only: true
+  /v1/calls:
+    get:
+      tags:
+      - usage
+      summary: List the calls made to this component, newest first
+      description: 'Requires scope `<component>:read`. Only the calls of the caller''s customer tenant are visible: who made each one (the user and, for an agent, its token), when, which operation and path, the status and how long it took. Never the content. Pass the returned `nextCursor` as `cursor` for the next page.'
+      operationId: listCalls
+      parameters:
+      - name: tenantId
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Tenantid
+      - name: operation
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Operation
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 599
+            minimum: 100
+          - type: 'null'
+          title: Status
+      - name: errorsOnly
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Errorsonly
+      - name: from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: From
+      - name: to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: To
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 26
+          - type: 'null'
+          title: Cursor
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Listcalls
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      x-necsora-account-level: true
+      x-necsora-read-only: true
 components:
   securitySchemes:
     bearer:

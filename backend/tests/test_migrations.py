@@ -8,6 +8,7 @@ def test_migrations_create_tables(client):
     assert {
         "users",
         "usage_hourly",
+        "usage_calls",
         "agent_clients",
         "outbox",
         "processed_events",
@@ -20,4 +21,4 @@ def test_migrations_are_idempotent(client):
     run_migrations(engine)  # already applied at startup: must be a no-op
     with engine.connect() as connection:
         version = connection.execute(text("SELECT version_num FROM alembic_version")).scalar()
-    assert version == "0003"
+    assert version == "0004"

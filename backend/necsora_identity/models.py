@@ -33,7 +33,7 @@ class Base(DeclarativeBase):
 
 # Outbox and processed-events tables, in the component schema (see migration 0002).
 event_tables = EventTables(Base.metadata)
-# Hourly usage per customer and tenant, in the component schema (see migration 0003).
+# Hourly usage and the call log, in the component schema (see migrations 0003 and 0004).
 usage_tables = UsageTables(Base.metadata)
 
 

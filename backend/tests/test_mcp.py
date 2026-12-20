@@ -49,14 +49,14 @@ def test_tools_match_api_operations(server, auth):
     assert set(tools) == {
         "createUser", "listUsers", "getUser", "updateUser", "deactivateUser",
         "registerAgentClient", "listAgentClients", "getAgentClient", "revokeAgentClient",
-        "getUsage",
+        "getUsage", "listCalls",
     }  # fmt: skip
     assert tools["listUsers"].annotations.read_only_hint is True
     # the application tenant is a required argument of every tenant operation; for the
     # account-level one it is only an optional filter
     for name, tool in tools.items():
         required = "tenantId" in tool.input_schema.get("required", [])
-        assert required is (name != "getUsage"), name
+        assert required is (name not in {"getUsage", "listCalls"}), name
 
 
 def test_agent_registers_a_person_and_finds_them(server, auth):

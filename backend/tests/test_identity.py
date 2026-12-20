@@ -247,3 +247,19 @@ def test_usage_is_counted_per_customer_and_tenant(client, auth, make):
     assert all(i["operation"].startswith(("GET", "POST")) for i in items)
     luisa_items = client.get("/v1/usage", headers=luisa).json()["items"]
     assert sum(i["requests"] for i in luisa_items if "users" in i["operation"]) == 1
+
+
+def test_calls_are_logged_per_customer_without_their_content(client, auth, make):
+    marco = auth(auth.READ, auth.ADMIN, customer="marco", subject="user-1")
+    luisa = auth(auth.READ, customer="luisa")
+    make.user(headers=marco)
+    client.get("/v1/tenants/fit-point/users?email=secret@example.com", headers=marco)
+    client.get("/v1/tenants/fit-point/users", headers=luisa)
+
+    items = client.get("/v1/calls", headers=marco).json()["items"]
+    assert [i["method"] for i in items] == ["GET", "POST"]
+    assert {i["subject"] for i in items} == {"user-1"}
+    assert {i["tenantId"] for i in items} == {"fit-point"}
+    assert all("secret" not in str(i) for i in items)  # neither the query string nor the body
+    mine = client.get("/v1/calls", headers=luisa).json()["items"]
+    assert [i["path"] for i in mine] == ["/v1/tenants/fit-point/users"]

@@ -1,6 +1,6 @@
 # necsora-identity on a single server (one environment): identity + Postgres.
 # The image is built from this checkout, so it works while the GHCR package is private:
-#   git checkout v0.2.1 && cd deploy && cp .env.example .env   # fill in the values
+#   git checkout v0.3.0 && cd deploy && cp .env.example .env   # fill in the values
 #   docker compose up -d --build
 # HTTPS is terminated in front of it (for example by a Cloudflare Tunnel pointing at the
 # address below).
@@ -9,7 +9,7 @@ services:
     build:
       context: ..
       dockerfile: backend/Dockerfile
-    image: ghcr.io/necsora-community/necsora-identity:${IDENTITY_VERSION:-0.2.1}
+    image: ghcr.io/necsora-community/necsora-identity:${IDENTITY_VERSION:-0.3.0}
     restart: unless-stopped
     environment:
       DB_URL: postgresql://identity:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/identity
