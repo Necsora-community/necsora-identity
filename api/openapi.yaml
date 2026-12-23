@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: necsora-identity
-  version: 0.2.0
+  version: 0.4.0
   description: Organizations, users, roles and agent clients of a Necsora installation, linked to an external
     identity provider
   license:
@@ -16,6 +16,8 @@ tags:
   description: People of a tenant and their role, linked to the identity provider by their subject
 - name: agent-clients
   description: Agents that act in a tenant on behalf of a person
+- name: installation
+  description: Installing and uninstalling the module in an application tenant
 - name: usage
   description: The caller's own usage, hour by hour
 paths:
@@ -482,6 +484,127 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/installation:
+    get:
+      tags:
+      - installation
+      summary: Get the installation state
+      description: Requires scope `necsora-identity:read`.
+      operationId: getInstallation
+      parameters:
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+          title: Tenantid
+        description: Application tenant, chosen by the calling application
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    put:
+      tags:
+      - installation
+      summary: Install or upgrade the module
+      description: Requires scope `necsora-identity:admin`.
+      operationId: installModule
+      parameters:
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+          title: Tenantid
+        description: Application tenant, chosen by the calling application
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                installed:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                    - name
+                    - version
+                    properties:
+                      name:
+                        type: string
+                        maxLength: 64
+                      version:
+                        type: string
+                        maxLength: 64
+                        pattern: ^\d+\.\d+\.\d+([-+][0-9A-Za-z.+-]+)?$
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags:
+      - installation
+      summary: Uninstall the module
+      description: Requires scope `necsora-identity:admin`.
+      operationId: uninstallModule
+      parameters:
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+          title: Tenantid
+        description: Application tenant, chosen by the calling application
+      - name: purge
+        in: query
+        required: false
+        description: Also delete the tenant's data
+        schema:
+          type: boolean
+          default: false
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationError'
   /v1/usage:

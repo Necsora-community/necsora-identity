@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from necsora_core import UsageTables
+from necsora_core import ModuleTables, UsageTables
 from necsora_core.events import EventTables
 from sqlalchemy import JSON, DateTime, ForeignKey, Index, String, Text, UniqueConstraint
 from sqlalchemy.engine import Dialect
@@ -35,6 +35,8 @@ class Base(DeclarativeBase):
 event_tables = EventTables(Base.metadata)
 # Hourly usage and the call log, in the component schema (see migrations 0003 and 0004).
 usage_tables = UsageTables(Base.metadata)
+# Where the module is installed or was uninstalled (migration 0005).
+module_tables = ModuleTables(Base.metadata)
 
 
 ROLES = ("owner", "admin", "member", "viewer")

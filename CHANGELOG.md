@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-23
+
+### Added
+- Install and uninstall per application tenant: `GET`/`PUT`/`DELETE /v1/tenants/{tenantId}/installation` (changes need `necsora-identity:admin`). Uninstalling closes the tenant and keeps its data; `purge=true` deletes its users and agent clients. Tenants that never installed the module keep working (migration `0005`)
+
+### Changed
+- Uses `necsora-core` 0.7.0
+
 ## [0.3.0] - 2026-12-20
 
 ### Added

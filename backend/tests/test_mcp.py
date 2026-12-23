@@ -50,6 +50,7 @@ def test_tools_match_api_operations(server, auth):
         "createUser", "listUsers", "getUser", "updateUser", "deactivateUser",
         "registerAgentClient", "listAgentClients", "getAgentClient", "revokeAgentClient",
         "getUsage", "listCalls",
+        "getInstallation", "installModule", "uninstallModule",
     }  # fmt: skip
     assert tools["listUsers"].annotations.read_only_hint is True
     # the application tenant is a required argument of every tenant operation; for the

@@ -7,8 +7,8 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
-from necsora_core import UsageMeter, create_app, usage_router
+from fastapi import Depends, FastAPI
+from necsora_core import UsageMeter, create_app, installation_router, usage_router
 from necsora_core.events import EventBus, broker_from_url
 from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
@@ -16,6 +16,7 @@ from sqlalchemy.orm import sessionmaker
 from . import COMPONENT, DESCRIPTION, MULTI_TENANT, SCHEMA, __version__, handlers
 from .api import identity
 from .db import make_engine, run_migrations
+from .installation import make_installation
 from .models import event_tables, usage_tables
 from .settings import Settings
 
@@ -65,6 +66,10 @@ def build_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.session_factory = sessionmaker(engine, expire_on_commit=False)
     app.state.bus = bus
-    app.include_router(identity.router, prefix="/v1")
+    installation = make_installation(engine)
+    app.include_router(identity.router, prefix="/v1", dependencies=[Depends(installation.require)])
+    app.include_router(
+        installation_router(installation, write_scope=f"{COMPONENT}:admin"), prefix="/v1"
+    )
     app.include_router(usage_router(COMPONENT), prefix="/v1")
     return app

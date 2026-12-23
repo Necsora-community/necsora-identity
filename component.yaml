@@ -2,7 +2,7 @@ apiVersion: necsora.com/v0
 kind: Component
 metadata:
   name: necsora-identity
-  version: 0.3.0
+  version: 0.4.0
   description: "Users, roles and agent clients per tenant, linked to an external identity provider"
   license: AGPL-3.0-only
   repository: https://github.com/Necsora-community/necsora-identity
@@ -10,7 +10,7 @@ metadata:
   maturity: experimental
 
 runtime:
-  image: ghcr.io/necsora-community/necsora-identity:0.3.0
+  image: ghcr.io/necsora-community/necsora-identity:0.4.0
   port: 8080
 
 provides:
@@ -59,7 +59,8 @@ agent:
     role (owner, admin, member, viewer) and the agents that act for them, each with an
     accountable owner and a fixed list of scopes. Every call names the application tenant in
     the path (/v1/tenants/{tenantId}/...), chosen by the calling application; a tenant needs
-    no setup, it exists as soon as something is stored under it. Use it to resolve an
+    no setup, it exists as soon as something is stored under it. uninstallModule closes a
+    tenant and keeps its data (purge=true deletes it); installModule opens it again. Use it to resolve an
     identity-provider subject to a person (listUsers with externalSubject), to list the users
     of a tenant, and to register or revoke an agent. It does not sign anyone in and does not
     issue tokens: those come from the external identity provider. Deactivating a user revokes
