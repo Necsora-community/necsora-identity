@@ -2,7 +2,7 @@
 
 Users, roles and agent clients per tenant, linked to an external identity provider
 
-> Status: `experimental` (v0.2). A [Necsora](https://necsora.com) component, generated from [component-template](https://github.com/Necsora-community/component-template).
+> Status: `experimental` (v0.4). A [Necsora](https://necsora.com) component, generated from [component-template](https://github.com/Necsora-community/component-template).
 
 ## Quickstart
 
@@ -94,6 +94,7 @@ The component is also an MCP server at `/mcp` (Streamable HTTP). Every API opera
 | `LOG_LEVEL` | no | `debug`, `info` (default), `warn`, `error` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | no | Enables tracing (install the `otel` extra) |
 | `NECSORA_IDENTITY_MIGRATE_ON_START` | no | Apply migrations at startup (default `true`) |
+| `USAGE_CALL_RETENTION_DAYS` | no | How long the call log is kept, in days (default `90`) |
 
 ## Development
 
@@ -124,7 +125,7 @@ It installs [Spec Kit](https://github.com/github/spec-kit) and the [TDD extensio
 ```yaml
 components:
   - name: necsora-identity
-    version: ^0.1
+    version: ^0.4
 ```
 
 ## Keeping up with the template
