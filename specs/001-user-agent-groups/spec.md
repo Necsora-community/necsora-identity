@@ -76,7 +76,7 @@ An administrator corrects the name of a group or deletes a group that is no long
 - **FR-006**: Whoever has read access MUST be able to list the groups, the members of a group and the groups of a member.
 - **FR-007**: Deactivating a person and revoking an agent MUST remove them from all groups.
 - **FR-008**: A group on its own MUST NOT grant permissions: its members receive them only from the roles and profiles assigned to the group or to the groups it inherits from, with the exception of the modules' `admin` group ([004](../004-default-module-groups/spec.md)). Membership does not widen the scopes of an agent.
-- **FR-009**: Creation, change (name and validity dates) and deletion of a group, and addition and removal of a member, MUST be notified to other components.
+- **FR-009**: Creation, change (name and validity dates) and deletion of a group, and direct addition and removal of a member, MUST be notified to other components; inherited memberships are not notified one by one ([006](../006-group-inheritance/spec.md)).
 - **FR-010**: Groups MUST be isolated by customer and tenant.
 - **FR-011**: Each group MUST belong to exactly one tenant; there are no global or shared groups.
 - **FR-012**: Each group MUST have a unique identifier, assigned by the system, which never changes and is never reused.
