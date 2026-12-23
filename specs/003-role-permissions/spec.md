@@ -10,6 +10,12 @@
 
 **Depends on**: [Groups of users and agents](../001-user-agent-groups/spec.md), [Predefined module groups](../002-predefined-module-groups/spec.md)
 
+## Clarifications
+
+### Session 2026-12-23
+
+- Q: Where do the functions, data and roles of a module come from? → A: From the module's own setup. When set up in a tenant, a module that needs identity declares its functions and data there and creates the roles it needs.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Assign a role (Priority: P1)
@@ -62,16 +68,18 @@ An administrator sees the permissions of a subject and which role or group they 
 - Deleted role: its assignments are dropped.
 - Deleted group: the role assignments to the group are dropped; the roles remain.
 - Function or data no longer declared by the module: no longer granted.
+- Predefined role: administrators assign it, but cannot change, rename or delete it.
+- A module withdraws a predefined role or is uninstalled from the tenant: the role becomes ordinary, keeps its assignments and takes the module of origin in its name.
 - Role, subject or group of another tenant: treated as non-existent.
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
-- **FR-001**: A role MUST belong to exactly one tenant and have a unique identifier and a name unique in the tenant.
+- **FR-001**: A role MUST belong to exactly one tenant and have a unique identifier and a name; the name of a role created by the tenant MUST be unique among those, the name of a predefined role MUST be unique per module (module and name).
 - **FR-002**: A role MUST collect zero or more permissions: run a function or see a piece of data.
 - **FR-003**: The permission to see data MUST refer to a type of data (e.g. invoices) and apply to all its items and fields in the tenant.
-- **FR-004**: Modules MUST be able to declare the functions and data on which permissions are granted.
+- **FR-004**: Setting up a module in a tenant MUST declare there the functions and data on which its permissions are granted, and MAY create predefined roles. Repeating the setup, also after an upgrade, MUST bring them in line with the module.
 - **FR-005**: Administrators MUST be able to create, change and delete roles, and assign them to or remove them from people, agents and groups.
 - **FR-006**: The permissions of a subject MUST be the union of those of the roles received directly and through the valid groups they are a member of, including through [profiles](../005-role-profiles/spec.md).
 - **FR-007**: Without a role granting it, a permission MUST be denied, except for members of the module's `admin` group ([004](../004-default-module-groups/spec.md)).
@@ -81,6 +89,7 @@ An administrator sees the permissions of a subject and which role or group they 
 - **FR-011**: Changes to roles and assignments MUST be notified to other components.
 - **FR-012**: The current roles (`owner`, `admin`, `member`, `viewer`) MUST be removed: people no longer have a fixed role, and the obligation to have an active `owner` is dropped.
 - **FR-013**: In the transition, the current roles MUST NOT be converted into roles of the new model.
+- **FR-014**: A predefined role MUST NOT be changed, renamed or deleted by tenant administrators, who MUST be able to assign it and remove it like any other role.
 
 ### Key Entities
 
@@ -99,7 +108,7 @@ An administrator sees the permissions of a subject and which role or group they 
 
 ## Assumptions
 
-- Roles are created by tenant administrators; roles predefined by modules are out of scope.
+- Roles are created by tenant administrators, or by modules during their setup (predefined roles).
 - Roles only grant: there are no explicit denials.
 - Roles inside other roles are out of scope.
 - This component answers the checks; applying the answer is up to whoever exposes the function or the data.

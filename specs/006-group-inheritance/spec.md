@@ -8,7 +8,7 @@
 
 **Input**: User description (translated from Italian): "groups can have an inheritance relationship. If two groups are in this relationship, adding a user to one group automatically adds them to the other too. The relationship however is not two-way"
 
-**Depends on**: [Groups of users and agents](../001-user-agent-groups/spec.md), [Roles and permissions](../003-role-permissions/spec.md)
+**Depends on**: [Groups of users and agents](../001-user-agent-groups/spec.md), [Roles and permissions](../003-role-permissions/spec.md), [Predefined module groups](../002-predefined-module-groups/spec.md), [admin and users groups](../004-default-module-groups/spec.md), [Profiles](../005-role-profiles/spec.md)
 
 ## Clarifications
 
@@ -18,7 +18,7 @@
 - Q: When a relation or an addition changes the memberships of several people or agents, must other components be notified of each changed membership? → A: No. Only the relation or the direct addition or removal is notified; receivers read the lists again.
 - Q: If A inherits from B and B is expired or not yet valid, does B's member list still show the members inherited from A? → A: Yes. They stay visible like direct members, but B does not count for them.
 - Q: Is there a limit to the number of levels in an inheritance chain? → A: Yes, at most 10 levels.
-- Q: How many members, inherited ones included, must a single group support without noticeable slowdowns? → A: 10,000.
+- Q: How many members, inherited ones included, must a single group support without noticeable slowdowns? → A: 10,000, answering within 200 ms in 95% of cases.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -94,7 +94,7 @@ An administrator tells directly added members from inherited ones and sees which
 - **SC-001**: A single addition is enough for a member to be in all the inherited groups.
 - **SC-002**: After a removal, 100% of the memberships that derived from it are no longer reported from the next check.
 - **SC-003**: For every membership it is possible to say whether it is direct or which group it derives from.
-- **SC-004**: A group with up to 10,000 members, direct and inherited together, is supported with no noticeable slowdown.
+- **SC-004**: With up to 10,000 members in a group, direct and inherited together, and a chain of 10 levels, one page of members, the groups of a member and one permission check each answer within 200 ms in 95% of cases.
 
 ## Assumptions
 

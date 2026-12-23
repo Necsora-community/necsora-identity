@@ -12,7 +12,7 @@ relations and validity dates with nothing to keep in step. See [research.md](res
 
 ## Prerequisites (not implemented yet)
 
-Specs 001 to 005 have a specification but no plan and no code. This feature cannot be
+Specs 001 to 005 have plans and tasks, and no code yet. This feature cannot be
 implemented before:
 
 | Needed | From | Used for |
@@ -22,8 +22,8 @@ implemented before:
 | Predefined groups and `admin` / `users` of modules | 002, 004 | relations involving them; `admin` members as administrators |
 | Profiles assigned to groups | 005 | FR-006 |
 
-What this plan assumes about them is listed in [data-model.md](data-model.md#assumed-from-001).
-If their plans choose otherwise, revise this one.
+The data it builds on is in the [data model of 001](../001-user-agent-groups/data-model.md). If their
+design changes, revise this one.
 
 ## Technical Context
 
@@ -40,9 +40,8 @@ SQLAlchemy 2, Alembic. No new dependency.
 
 **Project Type**: web service (REST and MCP)
 
-**Performance Goals**: proposed here, the spec gives no time: with 10,000 members in a group and a
-chain of 10 levels, p95 under 200 ms for one page of members, the groups of a member and one
-permission check, on PostgreSQL
+**Performance Goals**: SC-004: with 10,000 members in a group and a chain of 10 levels, p95 under
+200 ms for one page of members, the groups of a member and one permission check, on PostgreSQL
 
 **Constraints**: chain of at most 10 relations; no cycles; isolation by customer and tenant
 

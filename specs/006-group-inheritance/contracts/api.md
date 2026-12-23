@@ -23,7 +23,7 @@ Errors (Problem Details):
 - 404: a group does not exist in this tenant (other tenants included).
 - 409: self relation, cycle, or chain longer than 10 levels; `detail` says which.
 
-## Changes to operations of 001 (paths assumed)
+## Changes to operations of 001
 
 - Members of a group, and groups of a member: each item gains `direct` (boolean) and `viaGroupIds`
   (array of group ids). Pagination counts a member or a group once.

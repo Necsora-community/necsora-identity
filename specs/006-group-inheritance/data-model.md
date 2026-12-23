@@ -28,9 +28,7 @@
 
 A member appears once per group (FR-011). `direct` is false only when inherited alone.
 
-## Assumed from 001
+## Built on 001
 
-- `groups`: `id`, `customer_id`, `tenant_id`, `valid_from` (date), `valid_to` (date, optional),
-  both ends included, UTC days.
-- Direct memberships: `group_id`, `member_type` (`user` or `agent`), `member_id`; one row per pair;
-  removed when a user is deactivated or an agent revoked.
+Groups, their validity dates and direct memberships are in the
+[data model of 001](../001-user-agent-groups/data-model.md).

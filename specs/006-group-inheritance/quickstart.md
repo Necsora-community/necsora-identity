@@ -1,6 +1,6 @@
 # Quickstart: validate group inheritance
 
-Prerequisites: features 001 and 003 implemented; `make install`.
+Prerequisites: features 001 to 005 implemented; `make install`.
 
 ```bash
 make test     # includes backend/tests/test_group_inheritance.py and the contract tests
