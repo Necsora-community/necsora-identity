@@ -1,4 +1,4 @@
-# Specification Quality Checklist: Gruppi predefiniti dei moduli
+# Specification Quality Checklist: Predefined module groups
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-23
@@ -31,4 +31,4 @@
 
 ## Notes
 
-- Come un modulo comunica le proprie dichiarazioni si decide in fase di pianificazione.
+- How a module communicates its declarations is decided during planning.

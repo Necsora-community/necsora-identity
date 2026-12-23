@@ -1,4 +1,4 @@
-# Specification Quality Checklist: Profili
+# Specification Quality Checklist: Profiles
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-23

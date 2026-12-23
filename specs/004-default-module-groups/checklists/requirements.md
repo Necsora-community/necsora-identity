@@ -1,4 +1,4 @@
-# Specification Quality Checklist: Gruppi admin e users di ogni modulo
+# Specification Quality Checklist: The admin and users groups of each module
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-23
@@ -31,4 +31,4 @@
 
 ## Notes
 
-- Risposte ricevute: `admin` ha tutti i permessi del modulo; in `users` si entra solo se aggiunti.
+- Answers received: `admin` has all the permissions of the module; one joins `users` only by being added.

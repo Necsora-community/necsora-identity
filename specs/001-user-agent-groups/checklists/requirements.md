@@ -1,4 +1,4 @@
-# Specification Quality Checklist: Gruppi di utenti e agenti
+# Specification Quality Checklist: Groups of users and agents
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-23
@@ -31,4 +31,4 @@
 
 ## Notes
 
-- FR-009 (notifiche) e FR-010 (isolamento) si verificano dai requisiti stessi.
+- FR-009 (notifications) and FR-010 (isolation) are verified by the requirements themselves.

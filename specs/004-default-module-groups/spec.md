@@ -1,4 +1,4 @@
-# Feature Specification: Gruppi admin e users di ogni modulo
+# Feature Specification: The admin and users groups of each module
 
 **Feature Branch**: `004-default-module-groups`
 
@@ -6,61 +6,60 @@
 
 **Status**: Draft
 
-**Input**: User description: "ci sono due gruppi che sono presenti in tutti i moduli che sono i gruppi admin e users"
+**Input**: User description (translated from Italian): "there are two groups present in all modules, the admin and users groups"
 
-**Depends on**: [Gruppi predefiniti dei moduli](../002-predefined-module-groups/spec.md), [Ruoli e permessi](../003-role-permissions/spec.md)
+**Depends on**: [Predefined module groups](../002-predefined-module-groups/spec.md), [Roles and permissions](../003-role-permissions/spec.md)
 
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 - Trovare admin e users per ogni modulo (Priority: P1)
+### User Story 1 - Find admin and users for each module (Priority: P1)
 
-Per ogni modulo, ogni tenant ha un gruppo `admin` e un gruppo `users`, senza che il modulo li dichiari e senza che qualcuno li crei.
+For each module, every tenant has an `admin` group and a `users` group, without the module declaring them and without anyone creating them.
 
-**Why this priority**: è la richiesta: ogni modulo parte con gli stessi due gruppi.
+**Why this priority**: it is the request: every module starts with the same two groups.
 
-**Independent Test**: registrare un modulo che non dichiara gruppi e verificare che in un tenant nuovo ci siano `admin` e `users`.
+**Independent Test**: register a module that declares no groups and check that a new tenant has `admin` and `users`.
 
 **Acceptance Scenarios**:
 
-1. **Given** un modulo senza gruppi dichiarati, **When** si elencano i gruppi di un tenant, **Then** compaiono il suo `admin` e il suo `users`.
-2. **Given** due moduli, **When** una persona è aggiunta all'`admin` del primo, **Then** non risulta nell'`admin` del secondo.
-3. **Given** il gruppo `admin` o `users` di un modulo, **When** si prova a cancellarlo o rinominarlo, **Then** l'operazione è rifiutata.
-
-4. **Given** una persona nel gruppo `admin` di un modulo, **When** si verifica un permesso di quel modulo, **Then** risulta autorizzata; per un altro modulo no.
-5. **Given** una persona attiva che nessuno ha aggiunto a `users`, **When** si elencano i membri, **Then** non compare.
-6. **Given** una persona nell'`admin` di `necsora-identity` di un tenant, senza permesso di amministrazione nel token, **When** crea un ruolo in quel tenant, **Then** riesce; in un altro tenant no.
+1. **Given** a module with no declared groups, **When** the groups of a tenant are listed, **Then** its `admin` and its `users` appear.
+2. **Given** two modules, **When** a person is added to the `admin` of the first, **Then** they are not in the `admin` of the second.
+3. **Given** the `admin` or `users` group of a module, **When** someone tries to delete or rename it, **Then** the operation is rejected.
+4. **Given** a person in the `admin` group of a module, **When** a permission of that module is checked, **Then** they are authorised; for another module they are not.
+5. **Given** an active person nobody added to `users`, **When** the members are listed, **Then** they do not appear.
+6. **Given** a person in the `admin` of `necsora-identity` of a tenant, without the administration permission in the token, **When** they create a role in that tenant, **Then** it succeeds; in another tenant it does not.
 
 ### Edge Cases
 
-- Un modulo dichiara a sua volta `admin` o `users`: non nasce un secondo gruppo; se poi ritira la dichiarazione, il gruppo resta predefinito.
-- Un tenant ha un gruppo proprio chiamato `admin` o `users`: resta distinto da quelli dei moduli.
-- Modulo rimosso: i due gruppi diventano ordinari, come gli altri predefiniti, con il modulo di origine nel nome.
+- A module itself declares `admin` or `users`: no second group is created; if it later withdraws the declaration, the group stays predefined.
+- A tenant has its own group called `admin` or `users`: it stays distinct from those of the modules.
+- Module removed: the two groups become ordinary, like other predefined groups, with the module of origin in their name.
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
-- **FR-001**: Per ogni modulo, ciascun tenant MUST avere un gruppo `admin` e un gruppo `users`.
-- **FR-002**: I due gruppi MUST seguire le regole dei gruppi predefiniti (non si cancellano, non si rinominano, non scadono) finché il modulo è registrato, qualunque cosa esso dichiari o ritiri.
-- **FR-003**: I due gruppi di un modulo MUST essere distinti da quelli di ogni altro modulo.
-- **FR-004**: I membri del gruppo `admin` di un modulo MUST avere, nel tenant, tutti i permessi di quel modulo, compresi quelli dichiarati in seguito, senza assegnare ruoli. Per un agente vale il limite dei suoi scope.
-- **FR-005**: Fa parte del gruppo `users` solo chi vi viene aggiunto, persona o agente. L'appartenenza da sola non dà permessi: arrivano dai ruoli e profili assegnati al gruppo o ai gruppi da cui eredita.
-- **FR-006**: I membri del gruppo `admin` del modulo `necsora-identity` MUST poter leggere e gestire, nel solo proprio tenant, gruppi, relazioni di ereditarietà, ruoli, profili e assegnazioni, compresa l'assegnazione di qualsiasi ruolo a sé stessi. Per un agente vale il limite dei suoi scope.
+- **FR-001**: For each module, every tenant MUST have an `admin` group and a `users` group.
+- **FR-002**: The two groups MUST follow the rules of predefined groups (they are not deleted, not renamed, do not expire) as long as the module is registered, whatever it declares or withdraws.
+- **FR-003**: The two groups of a module MUST be distinct from those of every other module.
+- **FR-004**: The members of a module's `admin` group MUST have, in the tenant, all the permissions of that module, including those declared later, without assigning roles. For an agent the limit of its scopes applies.
+- **FR-005**: Only those who are added, people or agents, are members of the `users` group. Membership on its own gives no permissions: they come from the roles and profiles assigned to the group or to the groups it inherits from.
+- **FR-006**: The members of the `admin` group of the `necsora-identity` module MUST be able to read and manage, in their own tenant only, groups, inheritance relations, roles, profiles and assignments, including assigning any role to themselves. For an agent the limit of its scopes applies.
 
 ### Key Entities
 
-- **Gruppo admin**: gruppo predefinito di un modulo in un tenant, pensato per chi lo amministra.
-- **Gruppo users**: gruppo predefinito di un modulo in un tenant, pensato per chi lo usa.
+- **Admin group**: predefined group of a module in a tenant, meant for those who administer it.
+- **Users group**: predefined group of a module in a tenant, meant for those who use it.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
-- **SC-001**: Il 100% dei moduli ha `admin` e `users` in ogni tenant senza operazioni di preparazione.
-- **SC-002**: Aggiungere un membro a questi gruppi non lo aggiunge a quelli di altri moduli.
+- **SC-001**: 100% of modules have `admin` and `users` in every tenant with no preparation.
+- **SC-002**: Adding a member to these groups does not add them to those of other modules.
 
 ## Assumptions
 
-- Ogni modulo ha la propria coppia di gruppi; non è una coppia unica condivisa.
-- Un modulo è noto al sistema quando si registra, anche se non dichiara gruppi.
-- `users` è il nome esatto richiesto, al plurale.
+- Each module has its own pair of groups; it is not a single shared pair.
+- A module is known to the system once it registers, even if it declares no groups.
+- `users` is the exact name requested, in the plural.

@@ -1,4 +1,4 @@
-# Feature Specification: Gruppi predefiniti dei moduli
+# Feature Specification: Predefined module groups
 
 **Feature Branch**: `002-predefined-module-groups`
 
@@ -6,79 +6,79 @@
 
 **Status**: Draft
 
-**Input**: User description: "ogni modulo puo' avere dei gruppi predefiniti che esistono sempre e non possono essere cancellati"
+**Input**: User description (translated from Italian): "each module can have predefined groups that always exist and cannot be deleted"
 
-**Depends on**: [Gruppi di utenti e agenti](../001-user-agent-groups/spec.md)
+**Depends on**: [Groups of users and agents](../001-user-agent-groups/spec.md)
 
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 - Trovare i gruppi predefiniti già pronti (Priority: P1)
+### User Story 1 - Find the predefined groups ready to use (Priority: P1)
 
-Un modulo dichiara i propri gruppi predefiniti. In ogni tenant questi gruppi esistono senza che nessuno li crei, e l'amministratore vi aggiunge persone e agenti.
+A module declares its predefined groups. In every tenant these groups exist without anyone creating them, and the administrator adds people and agents to them.
 
-**Why this priority**: permette al modulo di contare sui suoi gruppi fin dal primo utilizzo.
+**Why this priority**: it lets the module rely on its groups from the first use.
 
-**Independent Test**: dichiarare un gruppo per un modulo, aprire un tenant mai usato, trovare il gruppo e aggiungervi un membro.
+**Independent Test**: declare a group for a module, open a never-used tenant, find the group and add a member to it.
 
 **Acceptance Scenarios**:
 
-1. **Given** un modulo che dichiara un gruppo, **When** si elencano i gruppi di un tenant qualsiasi, anche nuovo, **Then** il gruppo compare, indicato come predefinito e con il modulo di appartenenza.
-2. **Given** un gruppo predefinito, **When** un amministratore aggiunge o toglie un membro, **Then** la modifica vale solo in quel tenant.
+1. **Given** a module that declares a group, **When** the groups of any tenant are listed, even a new one, **Then** the group appears, marked as predefined and with its module.
+2. **Given** a predefined group, **When** an administrator adds or removes a member, **Then** the change applies only to that tenant.
 
 ---
 
-### User Story 2 - I gruppi predefiniti sono protetti (Priority: P2)
+### User Story 2 - Predefined groups are protected (Priority: P2)
 
-Nessuno può cancellare o rinominare un gruppo predefinito.
+Nobody can delete or rename a predefined group.
 
-**Why this priority**: è la garanzia richiesta: il gruppo esiste sempre.
+**Why this priority**: it is the requested guarantee: the group always exists.
 
-**Independent Test**: provare a cancellare e a rinominare un gruppo predefinito.
+**Independent Test**: try to delete and to rename a predefined group.
 
 **Acceptance Scenarios**:
 
-1. **Given** un gruppo predefinito, **When** un amministratore prova a cancellarlo, **Then** l'operazione è rifiutata con il motivo e il gruppo resta com'era.
-2. **Given** un gruppo predefinito, **When** un amministratore prova a rinominarlo, **Then** l'operazione è rifiutata.
+1. **Given** a predefined group, **When** an administrator tries to delete it, **Then** the operation is rejected with the reason and the group stays as it was.
+2. **Given** a predefined group, **When** an administrator tries to rename it, **Then** the operation is rejected.
 
 ### Edge Cases
 
-- Due moduli dichiarano lo stesso nome: sono due gruppi distinti.
-- Un tenant ha già un gruppo proprio con lo stesso nome: restano distinti e il gruppo del tenant non cambia.
-- Il gruppo predefinito resta senza membri: continua a esistere.
-- Un modulo ritira la dichiarazione o viene rimosso: il gruppo diventa ordinario, conserva i membri, prende nel nome il modulo di origine e può essere cancellato.
+- Two modules declare the same name: they are two distinct groups.
+- A tenant already has its own group with the same name: the two stay distinct and the tenant's group does not change.
+- The predefined group is left without members: it keeps existing.
+- A module withdraws the declaration or is removed: the group becomes ordinary, keeps its members, takes the module of origin in its name and can be deleted.
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
-- **FR-001**: Un modulo MUST poter dichiarare zero o più gruppi predefiniti.
-- **FR-002**: Per ogni dichiarazione, ciascun tenant, compresi quelli nuovi, MUST avere un proprio gruppo predefinito, senza azioni dell'amministratore.
-- **FR-003**: Un gruppo predefinito MUST NOT poter essere cancellato o rinominato finché il modulo lo dichiara.
-- **FR-004**: Gli amministratori MUST poter gestire i membri dei gruppi predefiniti come quelli degli altri gruppi.
-- **FR-005**: Ogni gruppo predefinito MUST essere identificato dalla coppia modulo e nome, e riconoscibile come predefinito.
-- **FR-006**: Gli amministratori dei tenant MUST NOT poter creare o modificare le dichiarazioni dei moduli.
-- **FR-007**: Quando un modulo ritira una dichiarazione (esclusi `admin` e `users` di un modulo ancora registrato, vedi [004](../004-default-module-groups/spec.md)), il gruppo MUST diventare ordinario senza perdere i membri; il suo nome MUST includere il modulo di origine e restare unico tra i gruppi del tenant; da allora le sue date si possono modificare.
-- **FR-008**: Dichiarare più volte lo stesso gruppo MUST NOT duplicarlo né alterarne i membri.
-- **FR-009**: Un gruppo predefinito MUST essere sempre valido: non ha data di fine e le sue date non si possono modificare.
+- **FR-001**: A module MUST be able to declare zero or more predefined groups.
+- **FR-002**: For each declaration, every tenant, new ones included, MUST have its own predefined group, with no action by the administrator.
+- **FR-003**: A predefined group MUST NOT be deletable or renamable as long as the module declares it.
+- **FR-004**: Administrators MUST be able to manage the members of predefined groups like those of other groups.
+- **FR-005**: Each predefined group MUST be identified by the pair of module and name, and be recognisable as predefined.
+- **FR-006**: Tenant administrators MUST NOT be able to create or change the declarations of modules.
+- **FR-007**: When a module withdraws a declaration (except `admin` and `users` of a module that is still registered, see [004](../004-default-module-groups/spec.md)), the group MUST become ordinary without losing its members; its name MUST include the module of origin and remain unique among the tenant's groups; from then on its dates can be changed.
+- **FR-008**: Declaring the same group more than once MUST NOT duplicate it or alter its members.
+- **FR-009**: A predefined group MUST always be valid: it has no end date and its dates cannot be changed.
 
 ### Key Entities
 
-- **Modulo**: parte di un'applicazione che usa i gruppi.
-- **Dichiarazione**: modulo e nome di un gruppo predefinito.
-- **Gruppo predefinito**: gruppo di un solo tenant, nato da una dichiarazione; tenant diversi hanno gruppi distinti, ciascuno con i propri membri. La dichiarazione non è un gruppo.
+- **Module**: a part of an application that uses groups.
+- **Declaration**: module and name of a predefined group.
+- **Predefined group**: a group of a single tenant, born from a declaration; different tenants have distinct groups, each with its own members. The declaration is not a group.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
-- **SC-001**: In un tenant nuovo il 100% dei gruppi predefiniti è disponibile senza alcuna operazione di preparazione.
-- **SC-002**: Il 100% dei tentativi di cancellare o rinominare un gruppo predefinito è rifiutato.
-- **SC-003**: Nessun membro va perso quando un modulo ripete o ritira una dichiarazione.
+- **SC-001**: In a new tenant 100% of the predefined groups are available with no preparation.
+- **SC-002**: 100% of the attempts to delete or rename a predefined group are rejected.
+- **SC-003**: No member is lost when a module repeats or withdraws a declaration.
 
 ## Assumptions
 
-- "Modulo" indica un componente dell'applicazione (per esempio un componente Necsora).
-- Le dichiarazioni sono gestite da chi installa i moduli, non dai tenant.
-- I gruppi predefiniti nascono senza membri; l'inserimento automatico è fuori ambito.
-- Disattivazione e revoca tolgono i membri anche dai gruppi predefiniti.
-- Questa funzione aggiunge un'eccezione alla possibilità di rinominare ed eliminare i gruppi prevista in 001.
+- "Module" means a component of the application (for example a Necsora component).
+- Declarations are managed by whoever installs the modules, not by tenants.
+- Predefined groups start with no members; automatic enrolment is out of scope.
+- Deactivation and revocation remove members from predefined groups too.
+- This feature adds an exception to the ability to rename and delete groups given in 001.

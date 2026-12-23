@@ -1,4 +1,4 @@
-# Specification Quality Checklist: Ruoli e permessi
+# Specification Quality Checklist: Roles and permissions
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-23
@@ -31,4 +31,4 @@
 
 ## Notes
 
-- Risposte ricevute: FR-003 tipo di dato; FR-012 eliminazione dei quattro ruoli.
+- Answers received: FR-003 type of data; FR-012 removal of the four roles.

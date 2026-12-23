@@ -1,4 +1,4 @@
-# Feature Specification: Ruoli e permessi
+# Feature Specification: Roles and permissions
 
 **Feature Branch**: `003-role-permissions`
 
@@ -6,104 +6,104 @@
 
 **Status**: Draft
 
-**Input**: User description: "un ruolo consente ad un utente ad un agente o ad un gruppo di poter eseguire una funzione o vedere un dato"
+**Input**: User description (translated from Italian): "a role allows a user, an agent or a group to run a function or see a piece of data"
 
-**Depends on**: [Gruppi di utenti e agenti](../001-user-agent-groups/spec.md), [Gruppi predefiniti dei moduli](../002-predefined-module-groups/spec.md)
+**Depends on**: [Groups of users and agents](../001-user-agent-groups/spec.md), [Predefined module groups](../002-predefined-module-groups/spec.md)
 
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 - Assegnare un ruolo (Priority: P1)
+### User Story 1 - Assign a role (Priority: P1)
 
-Un amministratore definisce un ruolo con le funzioni che permette di eseguire e i dati che permette di vedere, e lo assegna a una persona, a un agente o a un gruppo.
+An administrator defines a role with the functions it allows to run and the data it allows to see, and assigns it to a person, an agent or a group.
 
-**Why this priority**: è il modo in cui si concede un permesso.
+**Why this priority**: it is how a permission is granted.
 
-**Independent Test**: creare un ruolo con una funzione, assegnarlo a una persona e verificare che risulti autorizzata, e che una persona senza ruolo non lo sia.
+**Independent Test**: create a role with a function, assign it to a person and check that they are authorised, and that a person without a role is not.
 
 **Acceptance Scenarios**:
 
-1. **Given** un ruolo con una funzione, **When** viene assegnato a una persona o a un agente, **Then** risulta che può eseguirla.
-2. **Given** un ruolo assegnato a un gruppo valido, **When** si verifica un membro, **Then** risulta autorizzato.
-3. **Given** un'assegnazione, **When** viene tolta, **Then** il permesso non risulta più, salvo che arrivi da un altro ruolo.
+1. **Given** a role with a function, **When** it is assigned to a person or an agent, **Then** they can run it.
+2. **Given** a role assigned to a valid group, **When** a member is checked, **Then** they are authorised.
+3. **Given** an assignment, **When** it is removed, **Then** the permission is no longer held, unless it comes from another role.
 
 ---
 
-### User Story 2 - Verificare un permesso (Priority: P2)
+### User Story 2 - Check a permission (Priority: P2)
 
-Un modulo chiede se un certo soggetto può eseguire una funzione o vedere un dato, e applica la risposta.
+A module asks whether a subject can run a function or see a piece of data, and applies the answer.
 
-**Why this priority**: senza verifica i ruoli non hanno effetto.
+**Why this priority**: without the check, roles have no effect.
 
-**Independent Test**: chiedere lo stesso permesso per un soggetto autorizzato e per uno non autorizzato.
+**Independent Test**: ask for the same permission for an authorised subject and for an unauthorised one.
 
 **Acceptance Scenarios**:
 
-1. **Given** un soggetto senza alcun ruolo che lo conceda e fuori dal gruppo `admin` del modulo, **When** si chiede il permesso, **Then** la risposta è no.
-2. **Given** un soggetto autorizzato solo tramite un gruppo scaduto, **When** si chiede il permesso, **Then** la risposta è no.
+1. **Given** a subject with no role granting it and outside the module's `admin` group, **When** the permission is checked, **Then** the answer is no.
+2. **Given** a subject authorised only through an expired group, **When** the permission is checked, **Then** the answer is no.
 
 ---
 
-### User Story 3 - Capire perché un soggetto ha un permesso (Priority: P3)
+### User Story 3 - Understand why a subject has a permission (Priority: P3)
 
-Un amministratore vede i permessi di un soggetto e da quale ruolo o gruppo arrivano.
+An administrator sees the permissions of a subject and which role or group they come from.
 
-**Why this priority**: serve per controllare e correggere le assegnazioni.
+**Why this priority**: needed to review and correct assignments.
 
-**Independent Test**: dare lo stesso permesso direttamente e tramite gruppo e verificare che compaiano entrambe le origini.
+**Independent Test**: give the same permission directly and through a group and check that both origins appear.
 
 **Acceptance Scenarios**:
 
-1. **Given** un permesso ricevuto da un gruppo, **When** l'amministratore guarda i permessi del soggetto, **Then** vede ruolo e gruppo di origine.
+1. **Given** a permission received through a group, **When** the administrator looks at the subject's permissions, **Then** they see the role and the group of origin.
 
 ### Edge Cases
 
-- Gruppo senza membri: il ruolo si può assegnare e vale per chi entrerà.
-- Persona disattivata o agente revocato: nessun permesso.
-- Ruolo eliminato: cadono le sue assegnazioni.
-- Gruppo eliminato: cadono le assegnazioni di ruoli al gruppo; i ruoli restano.
-- Funzione o dato non più dichiarato dal modulo: non è più concesso.
-- Ruolo, soggetto o gruppo di un altro tenant: trattato come inesistente.
+- Group without members: a role can be assigned to it and applies to whoever joins.
+- Deactivated person or revoked agent: no permissions.
+- Deleted role: its assignments are dropped.
+- Deleted group: the role assignments to the group are dropped; the roles remain.
+- Function or data no longer declared by the module: no longer granted.
+- Role, subject or group of another tenant: treated as non-existent.
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
-- **FR-001**: Un ruolo MUST appartenere a un solo tenant e avere un identificativo univoco e un nome unico nel tenant.
-- **FR-002**: Un ruolo MUST raccogliere zero o più permessi: eseguire una funzione o vedere un dato.
-- **FR-003**: Il permesso di vedere un dato MUST riferirsi a un tipo di dato (es. le fatture) e valere per tutti i suoi elementi e campi nel tenant.
-- **FR-004**: I moduli MUST poter dichiarare le funzioni e i dati su cui si concedono permessi.
-- **FR-005**: Gli amministratori MUST poter creare, modificare ed eliminare ruoli, e assegnarli o toglierli a persone, agenti e gruppi.
-- **FR-006**: I permessi di un soggetto MUST essere l'unione di quelli dei ruoli ricevuti direttamente e tramite i gruppi validi di cui è membro, anche attraverso i [profili](../005-role-profiles/spec.md).
-- **FR-007**: In assenza di un ruolo che lo concede, un permesso MUST essere negato, salvo per i membri del gruppo `admin` del modulo ([004](../004-default-module-groups/spec.md)).
-- **FR-008**: Per un agente, un ruolo MUST NOT concedere più di quanto consentono i suoi scope.
-- **FR-009**: Il sistema MUST permettere di verificare un singolo permesso e di elencare i permessi di un soggetto con la loro origine.
-- **FR-010**: Una revoca o una modifica MUST valere dalla verifica successiva.
-- **FR-011**: Le modifiche a ruoli e assegnazioni MUST essere notificate agli altri componenti.
-- **FR-012**: I ruoli attuali (`owner`, `admin`, `member`, `viewer`) MUST essere eliminati: le persone non hanno più un ruolo fisso, e cade l'obbligo di avere un `owner` attivo.
-- **FR-013**: Nel passaggio, i ruoli attuali MUST NOT essere convertiti in ruoli del nuovo modello.
+- **FR-001**: A role MUST belong to exactly one tenant and have a unique identifier and a name unique in the tenant.
+- **FR-002**: A role MUST collect zero or more permissions: run a function or see a piece of data.
+- **FR-003**: The permission to see data MUST refer to a type of data (e.g. invoices) and apply to all its items and fields in the tenant.
+- **FR-004**: Modules MUST be able to declare the functions and data on which permissions are granted.
+- **FR-005**: Administrators MUST be able to create, change and delete roles, and assign them to or remove them from people, agents and groups.
+- **FR-006**: The permissions of a subject MUST be the union of those of the roles received directly and through the valid groups they are a member of, including through [profiles](../005-role-profiles/spec.md).
+- **FR-007**: Without a role granting it, a permission MUST be denied, except for members of the module's `admin` group ([004](../004-default-module-groups/spec.md)).
+- **FR-008**: For an agent, a role MUST NOT grant more than its scopes allow.
+- **FR-009**: The system MUST allow checking a single permission and listing the permissions of a subject with their origin.
+- **FR-010**: A revocation or a change MUST apply from the next check.
+- **FR-011**: Changes to roles and assignments MUST be notified to other components.
+- **FR-012**: The current roles (`owner`, `admin`, `member`, `viewer`) MUST be removed: people no longer have a fixed role, and the obligation to have an active `owner` is dropped.
+- **FR-013**: In the transition, the current roles MUST NOT be converted into roles of the new model.
 
 ### Key Entities
 
-- **Ruolo**: insieme di permessi con identificativo e nome, di un tenant.
-- **Permesso**: eseguire una funzione o vedere un dato dichiarati da un modulo.
-- **Assegnazione**: legame tra un ruolo e una persona, un agente o un gruppo dello stesso tenant.
+- **Role**: a set of permissions with an identifier and a name, belonging to a tenant.
+- **Permission**: running a function or seeing data declared by a module.
+- **Assignment**: the link between a role and a person, an agent or a group of the same tenant.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
-- **SC-001**: Un amministratore dà un permesso a tutti i membri di un gruppo con una sola assegnazione.
-- **SC-002**: Il 100% delle verifiche senza un ruolo che conceda il permesso risponde no, salvo per i membri del gruppo `admin` del modulo.
-- **SC-003**: Per ogni permesso di un soggetto è possibile indicare da dove arriva.
-- **SC-004**: Una revoca ha effetto dalla verifica successiva nel 100% dei casi.
+- **SC-001**: An administrator gives a permission to all members of a group with a single assignment.
+- **SC-002**: 100% of the checks without a role granting the permission answer no, except for members of the module's `admin` group.
+- **SC-003**: For every permission of a subject it is possible to say where it comes from.
+- **SC-004**: A revocation takes effect from the next check in 100% of cases.
 
 ## Assumptions
 
-- I ruoli li creano gli amministratori del tenant; ruoli predefiniti dai moduli sono fuori ambito.
-- I ruoli solo concedono: non esistono divieti espliciti.
-- Ruoli dentro altri ruoli sono fuori ambito.
-- Questo componente risponde alle verifiche; applicare la risposta spetta a chi espone la funzione o il dato.
-- Ruoli e assegnazioni non hanno date di validità proprie.
-- Gli amministratori di un tenant sono chi ha il permesso di amministrazione del componente nel token e i membri del gruppo `admin` del modulo `necsora-identity` di quel tenant.
-- L'eliminazione è un cambiamento non compatibile per chi usa il ruolo delle persone.
-- Singoli campi ed elementi sono fuori ambito.
+- Roles are created by tenant administrators; roles predefined by modules are out of scope.
+- Roles only grant: there are no explicit denials.
+- Roles inside other roles are out of scope.
+- This component answers the checks; applying the answer is up to whoever exposes the function or the data.
+- Roles and assignments have no validity dates of their own.
+- The administrators of a tenant are whoever has the component's administration permission in the token, and the members of the `admin` group of the `necsora-identity` module in that tenant.
+- The removal is a breaking change for whoever uses the role of people.
+- Single fields and items are out of scope.
