@@ -34,4 +34,5 @@ def test_api_conforms_to_contract(case, auth):
     excluded = [schemathesis.checks.negative_data_rejection]
     if case.operation.definition.raw.get("operationId") in CHECKS_DATES:
         excluded.append(schemathesis.specs.openapi.checks.positive_data_acceptance)
-    case.call_and_validate(headers=auth(auth.READ, auth.ADMIN), excluded_checks=excluded)
+    headers = auth(auth.READ, auth.ADMIN, auth.SETUP)
+    case.call_and_validate(headers=headers, excluded_checks=excluded)

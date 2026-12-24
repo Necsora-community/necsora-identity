@@ -111,7 +111,7 @@ class Group(Base):
 
     __tablename__ = "groups"
     __table_args__ = (
-        UniqueConstraint("customer_id", "tenant_id", "name_key", name="uq_group_name"),
+        UniqueConstraint("customer_id", "tenant_id", "module", "name_key", name="uq_group_name"),
         Index("ix_groups_tenant", "customer_id", "tenant_id", "id"),
     )
 
@@ -120,9 +120,15 @@ class Group(Base):
     tenant_id: Mapped[str] = mapped_column(String(64))
     name: Mapped[str] = mapped_column(String(100))
     name_key: Mapped[str] = mapped_column(String(300))  # name, case-folded
+    # The module that declared a predefined group; empty for ordinary groups.
+    module: Mapped[str] = mapped_column(String(64), default="")
     valid_from: Mapped[date] = mapped_column(Date)
     valid_to: Mapped[date | None] = mapped_column(Date)  # included
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+    @property
+    def predefined(self) -> bool:
+        return bool(self.module)
 
 
 class GroupMember(Base):

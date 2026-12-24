@@ -2,7 +2,7 @@
 
 Users, roles and agent clients per tenant, linked to an external identity provider
 
-> Status: `experimental` (v0.5). A [Necsora](https://necsora.com) component, generated from [component-template](https://github.com/Necsora-community/component-template).
+> Status: `experimental` (v0.6). A [Necsora](https://necsora.com) component, generated from [component-template](https://github.com/Necsora-community/component-template).
 
 ## Quickstart
 
@@ -33,6 +33,7 @@ Everything lives in an **application tenant**, which the calling application cho
 - A tenant that has an owner keeps at least one active owner.
 - A **group** is a set of users and agents of a tenant. Its name is unique there, ignoring case. It is valid from a day (by default the day it is created) to an optional last day, both UTC: outside them it keeps its members, but is not among their groups. Groups grant no permissions.
 - Deactivating a person or revoking an agent removes them from every group.
+- A **predefined group** is one a module creates when it is set up in a tenant. Its members are managed like any other; it cannot be renamed, dated or deleted until the module withdraws it, and then it becomes an ordinary group called `<name> (<module>)`.
 - Deactivating a person revokes every agent they own in that tenant: nothing keeps acting for someone who is no longer there.
 - Every authenticated call is counted per hour, customer tenant, application tenant and operation (table `usage_hourly`); `getUsage` returns the caller's own usage. Every call is also kept in the call log (table `usage_calls`: when, who, which operation and path, status, duration; never the content) for `USAGE_CALL_RETENTION_DAYS` (90 by default) and `listCalls` returns the caller's own, newest first.
 
@@ -58,8 +59,19 @@ The contract is [`api/openapi.yaml`](api/openapi.yaml) and is the source of trut
 | `addGroupMember`, `removeGroupMember` | `PUT`, `DELETE /v1/tenants/{tenantId}/groups/{groupId}/members/{memberId}` | admin |
 | `listGroupMembers` | `GET /v1/tenants/{tenantId}/groups/{groupId}/members` | read |
 | `listMemberGroups` | `GET /v1/tenants/{tenantId}/members/{memberId}/groups` | read |
+| `setUpModuleGroups`, `removeModuleGroups` | `PUT`, `DELETE /v1/tenants/{tenantId}/modules/{module}/groups` | setup |
 
 Lists use cursor pagination (`limit`, `cursor`, `nextCursor`). Errors follow Problem Details (RFC 9457).
+
+## Modules
+
+A module of an application that needs identity:
+
+1. declares `requires={"necsora-identity": "^0.6"}` (also `requires.components` in its manifest);
+2. in `on_install`, which also runs on upgrade and reinstall, calls `setUpModuleGroups` with the full list of its groups in that tenant; a failure aborts its installation;
+3. in `on_uninstall` and `on_purge`, calls `removeModuleGroups`.
+
+These calls need the scope `necsora-identity:setup`: give it to module tokens only, never to tenant administrators. The application installs modules in dependency order and uninstalls them in reverse.
 
 ## Events
 
@@ -138,7 +150,7 @@ It installs [Spec Kit](https://github.com/github/spec-kit) and the [TDD extensio
 ```yaml
 components:
   - name: necsora-identity
-    version: ^0.5
+    version: ^0.6
 ```
 
 ## Keeping up with the template

@@ -8,6 +8,7 @@ from necsora_identity.settings import Settings
 
 READ = f"{COMPONENT}:read"
 ADMIN = f"{COMPONENT}:admin"
+SETUP = f"{COMPONENT}:setup"
 
 
 @pytest.fixture
@@ -54,4 +55,5 @@ def auth(issuer):
 
     make.READ = READ
     make.ADMIN = ADMIN
+    make.SETUP = SETUP
     return make

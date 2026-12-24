@@ -49,3 +49,14 @@ def test_purge_deletes_groups_and_memberships(client, auth):
 def test_installing_needs_the_admin_scope(client, auth):
     response = client.delete(f"{BASE}/installation", headers=auth(auth.READ))
     assert response.status_code == 403
+
+
+def test_purge_deletes_predefined_groups(client, auth):
+    headers = auth(auth.READ, auth.ADMIN, auth.SETUP)
+    path = f"{BASE}/modules/billing/groups"
+    first = client.put(path, json={"groups": ["Editors"]}, headers=headers).json()["items"][0]
+    client.delete(f"{BASE}/installation?purge=true", headers=headers)
+    client.put(f"{BASE}/installation", json={}, headers=headers)
+    assert client.get(f"{BASE}/groups", headers=headers).json()["items"] == []
+    again = client.put(path, json={"groups": ["Editors"]}, headers=headers).json()["items"][0]
+    assert again["id"] != first["id"]
