@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: necsora-identity
-  version: 0.4.0
+  version: 0.5.0
   description: Organizations, users, roles and agent clients of a Necsora installation, linked to an external
     identity provider
   license:
@@ -16,6 +16,8 @@ tags:
   description: People of a tenant and their role, linked to the identity provider by their subject
 - name: agent-clients
   description: Agents that act in a tenant on behalf of a person
+- name: groups
+  description: Sets of users and agents of a tenant
 - name: installation
   description: Installing and uninstalling the module in an application tenant
 - name: usage
@@ -607,6 +609,433 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/groups:
+    post:
+      tags:
+      - groups
+      summary: Create a group
+      description: Requires scope `necsora-identity:admin`. Names are unique in the tenant, ignoring case. Without
+        `validFrom` the group is valid from today (UTC).
+      operationId: createGroup
+      parameters:
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+          title: Tenantid
+        description: Application tenant, chosen by the calling application
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupOut'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    get:
+      tags:
+      - groups
+      summary: List the groups of a tenant
+      description: Requires scope `necsora-identity:read`. Expired groups are included.
+      operationId: listGroups
+      parameters:
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+          title: Tenantid
+        description: Application tenant, chosen by the calling application
+      - name: name
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 26
+          - type: 'null'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/groups/{group_id}:
+    get:
+      tags:
+      - groups
+      summary: Get a group
+      description: Requires scope `necsora-identity:read`.
+      operationId: getGroup
+      parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+          title: Tenantid
+        description: Application tenant, chosen by the calling application
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    patch:
+      tags:
+      - groups
+      summary: Rename a group or change its validity
+      description: 'Requires scope `necsora-identity:admin`. Only the fields sent change; `"validTo": null` removes
+        the end.'
+      operationId: updateGroup
+      parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+          title: Tenantid
+        description: Application tenant, chosen by the calling application
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupOut'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags:
+      - groups
+      summary: Delete a group
+      description: Requires scope `necsora-identity:admin`. Its members stay in the tenant.
+      operationId: deleteGroup
+      parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+          title: Tenantid
+        description: Application tenant, chosen by the calling application
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/groups/{group_id}/members:
+    get:
+      tags:
+      - groups
+      summary: List the members of a group
+      description: Requires scope `necsora-identity:read`. All members, whether the group is valid or not.
+      operationId: listGroupMembers
+      parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+          title: Tenantid
+        description: Application tenant, chosen by the calling application
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 26
+          - type: 'null'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MembershipPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/groups/{group_id}/members/{member_id}:
+    put:
+      tags:
+      - groups
+      summary: Add a user or an agent to a group
+      description: Requires scope `necsora-identity:admin`. Safe to repeat.
+      operationId: addGroupMember
+      parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: member_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+          title: Tenantid
+        description: Application tenant, chosen by the calling application
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MembershipOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags:
+      - groups
+      summary: Remove a member from a group
+      description: Requires scope `necsora-identity:admin`. Safe to repeat.
+      operationId: removeGroupMember
+      parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: member_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+          title: Tenantid
+        description: Application tenant, chosen by the calling application
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/members/{member_id}/groups:
+    get:
+      tags:
+      - groups
+      summary: List the groups of a user or an agent
+      description: Requires scope `necsora-identity:read`. Only the groups valid today.
+      operationId: listMemberGroups
+      parameters:
+      - name: member_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+          title: Tenantid
+        description: Application tenant, chosen by the calling application
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 26
+          - type: 'null'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /v1/usage:
     get:
       tags:
@@ -991,6 +1420,110 @@ components:
           title: Externalsubject
       type: object
       title: UserUpdate
+    GroupCreate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        validFrom:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+        validTo:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+      required:
+      - name
+    GroupOut:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - name
+      - validFrom
+      - validTo
+      - createdAt
+    GroupPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupOut'
+        nextCursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - items
+    MembershipOut:
+      type: object
+      properties:
+        groupId:
+          type: string
+        memberId:
+          type: string
+        memberType:
+          type: string
+          enum:
+          - user
+          - agent
+        addedAt:
+          type: string
+          format: date-time
+      required:
+      - groupId
+      - memberId
+      - memberType
+      - addedAt
+    MembershipPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MembershipOut'
+        nextCursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - items
+    GroupUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
     Problem:
       type: object
       description: Problem Details (RFC 9457)

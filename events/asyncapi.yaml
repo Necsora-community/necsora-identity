@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: necsora-identity events
-  version: 0.2.0
+  version: 0.3.0
   description: >
     Events published by necsora-identity. `customerid` is the customer tenant and `tenantid` the application tenant. Every message is a CloudEvents 1.0 envelope
     (structured JSON) as defined by the Necsora conventions; the schemas below describe `data`.
@@ -27,6 +27,31 @@ channels:
     messages:
       agentClientRevoked:
         $ref: "#/components/messages/agentClientRevoked"
+  groupCreated:
+    address: necsora.necsora-identity.group.created
+    messages:
+      groupCreated:
+        $ref: "#/components/messages/groupCreated"
+  groupMemberAdded:
+    address: necsora.necsora-identity.group.member-added
+    messages:
+      groupMemberAdded:
+        $ref: "#/components/messages/groupMemberAdded"
+  groupMemberRemoved:
+    address: necsora.necsora-identity.group.member-removed
+    messages:
+      groupMemberRemoved:
+        $ref: "#/components/messages/groupMemberRemoved"
+  groupUpdated:
+    address: necsora.necsora-identity.group.updated
+    messages:
+      groupUpdated:
+        $ref: "#/components/messages/groupUpdated"
+  groupDeleted:
+    address: necsora.necsora-identity.group.deleted
+    messages:
+      groupDeleted:
+        $ref: "#/components/messages/groupDeleted"
 
 operations:
   publishUserCreated:
@@ -45,6 +70,26 @@ operations:
     action: send
     channel:
       $ref: "#/channels/agentClientRevoked"
+  publishGroupCreated:
+    action: send
+    channel:
+      $ref: "#/channels/groupCreated"
+  publishGroupMemberAdded:
+    action: send
+    channel:
+      $ref: "#/channels/groupMemberAdded"
+  publishGroupMemberRemoved:
+    action: send
+    channel:
+      $ref: "#/channels/groupMemberRemoved"
+  publishGroupUpdated:
+    action: send
+    channel:
+      $ref: "#/channels/groupUpdated"
+  publishGroupDeleted:
+    action: send
+    channel:
+      $ref: "#/channels/groupDeleted"
 
 components:
   messages:
@@ -68,3 +113,28 @@ components:
       contentType: application/cloudevents+json
       payload:
         $ref: "./agent-client.revoked.json"
+    groupCreated:
+      name: com.necsora.necsora-identity.group.created
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./group.created.json"
+    groupMemberAdded:
+      name: com.necsora.necsora-identity.group.member-added
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./group.member-added.json"
+    groupMemberRemoved:
+      name: com.necsora.necsora-identity.group.member-removed
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./group.member-removed.json"
+    groupUpdated:
+      name: com.necsora.necsora-identity.group.updated
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./group.updated.json"
+    groupDeleted:
+      name: com.necsora.necsora-identity.group.deleted
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./group.deleted.json"

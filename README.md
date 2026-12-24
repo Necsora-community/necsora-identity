@@ -2,7 +2,7 @@
 
 Users, roles and agent clients per tenant, linked to an external identity provider
 
-> Status: `experimental` (v0.4). A [Necsora](https://necsora.com) component, generated from [component-template](https://github.com/Necsora-community/component-template).
+> Status: `experimental` (v0.5). A [Necsora](https://necsora.com) component, generated from [component-template](https://github.com/Necsora-community/component-template).
 
 ## Quickstart
 
@@ -31,6 +31,8 @@ Everything lives in an **application tenant**, which the calling application cho
 
 - Emails are lower-cased and unique **within a tenant**, and so are external subjects; the same person can exist in several tenants.
 - A tenant that has an owner keeps at least one active owner.
+- A **group** is a set of users and agents of a tenant. Its name is unique there, ignoring case. It is valid from a day (by default the day it is created) to an optional last day, both UTC: outside them it keeps its members, but is not among their groups. Groups grant no permissions.
+- Deactivating a person or revoking an agent removes them from every group.
 - Deactivating a person revokes every agent they own in that tenant: nothing keeps acting for someone who is no longer there.
 - Every authenticated call is counted per hour, customer tenant, application tenant and operation (table `usage_hourly`); `getUsage` returns the caller's own usage. Every call is also kept in the call log (table `usage_calls`: when, who, which operation and path, status, duration; never the content) for `USAGE_CALL_RETENTION_DAYS` (90 by default) and `listCalls` returns the caller's own, newest first.
 
@@ -50,6 +52,12 @@ The contract is [`api/openapi.yaml`](api/openapi.yaml) and is the source of trut
 | `revokeAgentClient` | `POST /v1/tenants/{tenantId}/agent-clients/{agentClientId}/revocation` | admin |
 | `getUsage` | `GET /v1/usage?tenantId=&from=&to=` (account level) | read |
 | `listCalls` | `GET /v1/calls?tenantId=&operation=&status=&errorsOnly=&from=&to=&cursor=&limit=` (account level) | read |
+| `createGroup` | `POST /v1/tenants/{tenantId}/groups` | admin |
+| `listGroups`, `getGroup` | `GET /v1/tenants/{tenantId}/groups[/{groupId}]` (`?name=` on the list) | read |
+| `updateGroup`, `deleteGroup` | `PATCH`, `DELETE /v1/tenants/{tenantId}/groups/{groupId}` | admin |
+| `addGroupMember`, `removeGroupMember` | `PUT`, `DELETE /v1/tenants/{tenantId}/groups/{groupId}/members/{memberId}` | admin |
+| `listGroupMembers` | `GET /v1/tenants/{tenantId}/groups/{groupId}/members` | read |
+| `listMemberGroups` | `GET /v1/tenants/{tenantId}/members/{memberId}/groups` | read |
 
 Lists use cursor pagination (`limit`, `cursor`, `nextCursor`). Errors follow Problem Details (RFC 9457).
 
@@ -63,6 +71,11 @@ Published as CloudEvents through a transactional outbox (an event exists if and 
 | `com.necsora.necsora-identity.user.deactivated` | [`events/user.deactivated.json`](events/user.deactivated.json) |
 | `com.necsora.necsora-identity.agent-client.registered` | [`events/agent-client.registered.json`](events/agent-client.registered.json) |
 | `com.necsora.necsora-identity.agent-client.revoked` | [`events/agent-client.revoked.json`](events/agent-client.revoked.json) |
+| `com.necsora.necsora-identity.group.created` | [`events/group.created.json`](events/group.created.json) |
+| `com.necsora.necsora-identity.group.updated` | [`events/group.updated.json`](events/group.updated.json) |
+| `com.necsora.necsora-identity.group.deleted` | [`events/group.deleted.json`](events/group.deleted.json) |
+| `com.necsora.necsora-identity.group.member-added` | [`events/group.member-added.json`](events/group.member-added.json) |
+| `com.necsora.necsora-identity.group.member-removed` | [`events/group.member-removed.json`](events/group.member-removed.json) |
 
 Every event carries `customerid` and `tenantid`. Full description in [`events/asyncapi.yaml`](events/asyncapi.yaml). To consume events from other components, add handlers in `backend/necsora_identity/handlers.py`: each runs at most once per event, in a transaction.
 
@@ -125,7 +138,7 @@ It installs [Spec Kit](https://github.com/github/spec-kit) and the [TDD extensio
 ```yaml
 components:
   - name: necsora-identity
-    version: ^0.4
+    version: ^0.5
 ```
 
 ## Keeping up with the template

@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-23
+
+### Added
+- Groups of users and agents per tenant, with a validity start date and an optional end date (migration `0006`): `createGroup`, `listGroups`, `getGroup`, `updateGroup`, `deleteGroup`, `addGroupMember`, `removeGroupMember`, `listGroupMembers`, `listMemberGroups`
+- Events `group.created`, `group.updated`, `group.deleted`, `group.member-added`, `group.member-removed`
+
+### Changed
+- Deactivating a user and revoking an agent also remove them from every group
+- Purging a tenant also deletes its groups
+
+Groups grant no permissions: existing applications need no change.
+
 ## [0.4.0] - 2026-12-23
 
 ### Added

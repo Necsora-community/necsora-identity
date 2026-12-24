@@ -92,3 +92,88 @@ def test_repeated_changes_publish_once(client, auth):
     assert wait_until(lambda: len(published_events(client)) == 4)
     time.sleep(0.2)
     assert len(published_events(client)) == 4
+
+
+def group_events(client):
+    component = client.app.state.component
+    prefix = f"com.necsora.{component}.group."
+    return [e for e in published_events(client) if e["type"].startswith(prefix)]
+
+
+def test_group_changes_publish_events(client, auth):
+    headers = auth(auth.READ, auth.ADMIN)
+    base = "/v1/tenants/fit-point"
+    user = client.post(
+        f"{base}/users", json={"email": "a@example.test", "displayName": "Ada"}, headers=headers
+    ).json()["id"]
+    agent, other = (
+        client.post(
+            f"{base}/agent-clients",
+            json={"ownerUserId": user, "name": name, "scopes": ["necsora-catalog:read"]},
+            headers=headers,
+        ).json()["id"]
+        for name in ("bot", "other")
+    )
+    group = client.post(f"{base}/groups", json={"name": "Sales"}, headers=headers).json()
+    members = f"{base}/groups/{group['id']}/members"
+    for member in (user, agent, other):
+        client.put(f"{members}/{member}", headers=headers)
+    client.put(f"{members}/{user}", headers=headers)  # again: no event
+    client.delete(f"{members}/{user}", headers=headers)
+    client.delete(f"{members}/{user}", headers=headers)  # again: no event
+    client.put(f"{members}/{user}", headers=headers)
+    client.post(f"{base}/agent-clients/{agent}/revocation", headers=headers)
+    client.post(f"{base}/users/{user}/deactivation", headers=headers)  # and the other agent
+
+    assert wait_until(lambda: len(group_events(client)) == 9)
+    time.sleep(0.2)
+    events = group_events(client)
+    names = [e["type"].split(".", 3)[3] for e in events]
+    assert (
+        names
+        == ["group.created"]
+        + ["group.member-added"] * 3
+        + [
+            "group.member-removed",
+            "group.member-added",
+        ]
+        + ["group.member-removed"] * 3
+    )
+    assert all(e["subject"] == group["id"] for e in events)
+    assert events[0]["data"] == {
+        "groupId": group["id"],
+        "name": "Sales",
+        "validFrom": group["validFrom"],
+        "validTo": None,
+    }
+    assert events[1]["data"] == {"groupId": group["id"], "memberId": user, "memberType": "user"}
+    for name, event in zip(names, events, strict=True):
+        schema = json.loads((EVENTS_DIR / f"{name}.json").read_text(encoding="utf-8"))
+        jsonschema.validate(event["data"], schema)
+
+
+def test_updating_and_deleting_a_group_publish_events(client, auth):
+    headers = auth(auth.READ, auth.ADMIN)
+    base = "/v1/tenants/fit-point"
+    user = client.post(
+        f"{base}/users", json={"email": "a@example.test", "displayName": "Ada"}, headers=headers
+    ).json()["id"]
+    group = client.post(f"{base}/groups", json={"name": "Sales"}, headers=headers).json()
+    path = f"{base}/groups/{group['id']}"
+    client.put(f"{path}/members/{user}", headers=headers)
+    client.patch(path, json={"name": "Sales"}, headers=headers)  # nothing changes: no event
+    client.patch(path, json={}, headers=headers)
+    client.patch(path, json={"name": "Marketing"}, headers=headers)
+    client.delete(path, headers=headers)
+
+    assert wait_until(lambda: len(group_events(client)) == 4)
+    time.sleep(0.2)
+    events = group_events(client)
+    names = [e["type"].split(".", 3)[3] for e in events]
+    # deleting says it all: no member-removed for the members of a deleted group
+    assert names == ["group.created", "group.member-added", "group.updated", "group.deleted"]
+    assert events[2]["data"]["name"] == "Marketing"
+    assert events[3]["data"] == {"groupId": group["id"]}
+    for name, event in zip(names, events, strict=True):
+        schema = json.loads((EVENTS_DIR / f"{name}.json").read_text(encoding="utf-8"))
+        jsonschema.validate(event["data"], schema)

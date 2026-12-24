@@ -2,7 +2,7 @@ apiVersion: necsora.com/v0
 kind: Component
 metadata:
   name: necsora-identity
-  version: 0.4.0
+  version: 0.5.0
   description: "Users, roles and agent clients per tenant, linked to an external identity provider"
   license: AGPL-3.0-only
   repository: https://github.com/Necsora-community/necsora-identity
@@ -10,7 +10,7 @@ metadata:
   maturity: experimental
 
 runtime:
-  image: ghcr.io/necsora-community/necsora-identity:0.4.0
+  image: ghcr.io/necsora-community/necsora-identity:0.5.0
   port: 8080
 
 provides:
@@ -30,6 +30,21 @@ provides:
     - type: com.necsora.necsora-identity.agent-client.revoked
       schema: ./events/agent-client.revoked.json
       description: An agent was revoked
+    - type: com.necsora.necsora-identity.group.created
+      schema: ./events/group.created.json
+      description: "A group was created"
+    - type: com.necsora.necsora-identity.group.member-added
+      schema: ./events/group.member-added.json
+      description: "A user or an agent was added to a group"
+    - type: com.necsora.necsora-identity.group.member-removed
+      schema: ./events/group.member-removed.json
+      description: "A member left a group: on request, deactivation or revocation"
+    - type: com.necsora.necsora-identity.group.updated
+      schema: ./events/group.updated.json
+      description: "The name or the validity of a group changed"
+    - type: com.necsora.necsora-identity.group.deleted
+      schema: ./events/group.deleted.json
+      description: "A group was deleted, with its memberships"
   mcp:
     enabled: true
     path: /mcp
@@ -57,7 +72,9 @@ agent:
   summary: >
     Use this component to find out who exists in a tenant and what they may do: users, their
     role (owner, admin, member, viewer) and the agents that act for them, each with an
-    accountable owner and a fixed list of scopes. Every call names the application tenant in
+    accountable owner and a fixed list of scopes. Groups are sets of users and agents of a
+    tenant, valid between two days; they grant no permissions, and listMemberGroups says which
+    groups someone is in today. Every call names the application tenant in
     the path (/v1/tenants/{tenantId}/...), chosen by the calling application; a tenant needs
     no setup, it exists as soon as something is stored under it. uninstallModule closes a
     tenant and keeps its data (purge=true deletes it); installModule opens it again. Use it to resolve an

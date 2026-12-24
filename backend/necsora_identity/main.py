@@ -14,7 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
 
 from . import COMPONENT, DESCRIPTION, MULTI_TENANT, SCHEMA, __version__, handlers
-from .api import identity
+from .api import groups, identity
 from .db import make_engine, run_migrations
 from .installation import make_installation
 from .models import event_tables, usage_tables
@@ -67,7 +67,8 @@ def build_app(settings: Settings | None = None) -> FastAPI:
     app.state.session_factory = sessionmaker(engine, expire_on_commit=False)
     app.state.bus = bus
     installation = make_installation(engine)
-    app.include_router(identity.router, prefix="/v1", dependencies=[Depends(installation.require)])
+    for router in (identity.router, groups.router):
+        app.include_router(router, prefix="/v1", dependencies=[Depends(installation.require)])
     app.include_router(
         installation_router(installation, write_scope=f"{COMPONENT}:admin"), prefix="/v1"
     )
