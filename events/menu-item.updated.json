@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "menu-item.updated data",
+  "type": "object",
+  "required": [
+    "menuItemId",
+    "parentId",
+    "description",
+    "url",
+    "position",
+    "roleIds"
+  ],
+  "properties": {
+    "menuItemId": {
+      "type": "string",
+      "description": "ULID of the menu item"
+    },
+    "parentId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "description": {
+      "type": "string"
+    },
+    "url": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "position": {
+      "type": "integer"
+    },
+    "roleIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false
+}

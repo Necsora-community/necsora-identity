@@ -2,7 +2,7 @@ apiVersion: necsora.com/v0
 kind: Component
 metadata:
   name: necsora-identity
-  version: 0.11.0
+  version: 0.12.0
   description: "Users, roles and agent clients per tenant, linked to an external identity provider"
   license: AGPL-3.0-only
   repository: https://github.com/Necsora-community/necsora-identity
@@ -10,7 +10,7 @@ metadata:
   maturity: experimental
 
 runtime:
-  image: ghcr.io/necsora-community/necsora-identity:0.11.0
+  image: ghcr.io/necsora-community/necsora-identity:0.12.0
   port: 8080
 
 provides:
@@ -81,6 +81,15 @@ provides:
     - type: com.necsora.necsora-identity.group-inheritance.deleted
       schema: ./events/group-inheritance.deleted.json
       description: "A group stopped inheriting from another"
+    - type: com.necsora.necsora-identity.menu-item.created
+      schema: ./events/menu-item.created.json
+      description: "A menu item was created"
+    - type: com.necsora.necsora-identity.menu-item.updated
+      schema: ./events/menu-item.updated.json
+      description: "A menu item was changed or moved, or its roles changed"
+    - type: com.necsora.necsora-identity.menu-item.deleted
+      schema: ./events/menu-item.deleted.json
+      description: "A menu item was deleted"
   mcp:
     enabled: true
     path: /mcp
@@ -117,7 +126,9 @@ agent:
     groups someone is in today. Modules create predefined groups with setUpModuleGroups when
     they are set up in a tenant; those cannot be renamed or deleted. Every module has an admin
     group, whose members hold all its permissions, and a users group. A group can inherit from
-    another (addInheritedGroup): its members then belong to the other too, not the reverse. Every call names the application tenant in
+    another (addInheritedGroup): its members then belong to the other too, not the reverse. Each
+    tenant has a menu, a tree of items with a URL; an item is seen by the holders of its roles
+    (addMenuItemRole), and getSubjectMenu returns what a user or agent sees. Every call names the application tenant in
     the path (/v1/tenants/{tenantId}/...), chosen by the calling application; a tenant needs
     no setup, it exists as soon as something is stored under it. uninstallModule closes a
     tenant and keeps its data (purge=true deletes it); installModule opens it again. Use it to resolve an
@@ -128,6 +139,7 @@ agent:
   examples:
     - "May the person behind user_2abc issue invoices in the tenant fit-point, and through which role?"
     - "Give the role accountant to the group Administration of the tenant fit-point"
+    - "Which menu does the person behind user_2abc see in the tenant fit-point?"
     - "Which person is behind the identity-provider subject user_2abc in the tenant fit-point?"
     - "Register the agent support-bot in the tenant fit-point, owned by Maria, with the scope necsora-catalog:read"
     - "How many requests did I make to this component yesterday, per tenant?"

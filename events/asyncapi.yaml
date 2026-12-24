@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: necsora-identity events
-  version: 0.7.0
+  version: 0.12.0
   description: >
     Events published by necsora-identity. `customerid` is the customer tenant and `tenantid` the application tenant. Every message is a CloudEvents 1.0 envelope
     (structured JSON) as defined by the Necsora conventions; the schemas below describe `data`.
@@ -112,6 +112,21 @@ channels:
     messages:
       groupInheritanceDeleted:
         $ref: "#/components/messages/groupInheritanceDeleted"
+  menuItemCreated:
+    address: necsora.necsora-identity.menu-item.created
+    messages:
+      menuItemCreated:
+        $ref: "#/components/messages/menuItemCreated"
+  menuItemUpdated:
+    address: necsora.necsora-identity.menu-item.updated
+    messages:
+      menuItemUpdated:
+        $ref: "#/components/messages/menuItemUpdated"
+  menuItemDeleted:
+    address: necsora.necsora-identity.menu-item.deleted
+    messages:
+      menuItemDeleted:
+        $ref: "#/components/messages/menuItemDeleted"
 
 operations:
   publishUserCreated:
@@ -198,6 +213,18 @@ operations:
     action: send
     channel:
       $ref: "#/channels/groupInheritanceDeleted"
+  publishMenuItemCreated:
+    action: send
+    channel:
+      $ref: "#/channels/menuItemCreated"
+  publishMenuItemUpdated:
+    action: send
+    channel:
+      $ref: "#/channels/menuItemUpdated"
+  publishMenuItemDeleted:
+    action: send
+    channel:
+      $ref: "#/channels/menuItemDeleted"
 
 components:
   messages:
@@ -306,3 +333,18 @@ components:
       contentType: application/cloudevents+json
       payload:
         $ref: "./group-inheritance.deleted.json"
+    menuItemCreated:
+      name: com.necsora.necsora-identity.menu-item.created
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./menu-item.created.json"
+    menuItemUpdated:
+      name: com.necsora.necsora-identity.menu-item.updated
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./menu-item.updated.json"
+    menuItemDeleted:
+      name: com.necsora.necsora-identity.menu-item.deleted
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./menu-item.deleted.json"

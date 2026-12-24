@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: necsora-identity
-  version: 0.11.0
+  version: 0.12.0
   description: Organizations, users, roles and agent clients of a Necsora installation, linked to an external identity
     provider
   license:
@@ -24,6 +24,8 @@ tags:
   description: Permissions, and the roles that grant them to users, agents and groups
 - name: profiles
   description: Sets of roles, valid between two days
+- name: menus
+  description: The menu of a tenant, and what each role sees of it
 - name: installation
   description: Installing and uninstalling the module in an application tenant
 - name: usage
@@ -2699,6 +2701,365 @@ paths:
           $ref: '#/components/responses/ValidationError'
       x-necsora-account-level: true
       x-necsora-read-only: true
+  /v1/tenants/{tenantId}/menu-items:
+    post:
+      tags:
+      - menus
+      summary: Add an item to the menu
+      description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. At most
+        10
+
+        levels and 1000 items.'
+      operationId: createMenuItem
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MenuItemCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuItemOut'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    get:
+      tags:
+      - menus
+      summary: Get the whole menu of a tenant
+      description: 'Requires scope `necsora-identity:read`, or being in identity''s `admin` group. Every
+        item,
+
+        depth first.'
+      operationId: listMenuItems
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuTree'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/menu-items/{menu_item_id}:
+    get:
+      tags:
+      - menus
+      summary: Get a menu item
+      description: Requires scope `necsora-identity:read`, or being in identity's `admin` group.
+      operationId: getMenuItem
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: menu_item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuItemOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    patch:
+      tags:
+      - menus
+      summary: Change or move a menu item
+      description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Only
+        the
+
+        fields sent change.'
+      operationId: updateMenuItem
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: menu_item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MenuItemUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuItemOut'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags:
+      - menus
+      summary: Delete a menu item
+      description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. An item
+
+        with items under it cannot be deleted.'
+      operationId: deleteMenuItem
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: menu_item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/menu-items/{menu_item_id}/roles/{role_id}:
+    put:
+      tags:
+      - menus
+      summary: Let the holders of a role see a menu item
+      description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Safe
+        to
+
+        repeat.'
+      operationId: addMenuItemRole
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: menu_item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: role_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuItemOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags:
+      - menus
+      summary: Take a role away from a menu item
+      description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Safe
+        to
+
+        repeat.'
+      operationId: removeMenuItemRole
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: menu_item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: role_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/subjects/{subject_id}/menu:
+    get:
+      tags:
+      - menus
+      summary: Get the menu a user or an agent sees
+      description: 'Requires scope `necsora-identity:read`, or being in identity''s `admin` group. The items
+
+        with a role the subject holds today, and the items above them, without their URL unless
+
+        the subject holds one of their roles too. Seeing an item grants no permission.'
+      operationId: getSubjectMenu
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: subject_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubjectMenu'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
 components:
   securitySchemes:
     bearer:
@@ -3564,6 +3925,148 @@ components:
           anyOf:
           - type: string
           - type: 'null'
+      type: object
+      required:
+      - items
+    MenuEntry:
+      properties:
+        id:
+          type: string
+        parentId:
+          anyOf:
+          - type: string
+          - type: 'null'
+        description:
+          type: string
+        url:
+          anyOf:
+          - type: string
+          - type: 'null'
+        position:
+          type: integer
+        accessible:
+          type: boolean
+          description: 'False: shown only to reach an item below it'
+      type: object
+      required:
+      - id
+      - parentId
+      - description
+      - url
+      - position
+      - accessible
+    MenuItemCreate:
+      properties:
+        description:
+          type: string
+          maxLength: 200
+          pattern: \S
+        parentId:
+          anyOf:
+          - type: string
+            maxLength: 26
+            minLength: 26
+          - type: 'null'
+          description: 'None: a top-level item'
+        notes:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+        url:
+          anyOf:
+          - type: string
+            maxLength: 2000
+            minLength: 1
+          - type: 'null'
+          description: A path or an http(s) address
+        position:
+          anyOf:
+          - type: integer
+            maximum: 1000000.0
+            minimum: 0.0
+          - type: 'null'
+          description: 'Default: after its siblings'
+      type: object
+      required:
+      - description
+    MenuItemOut:
+      properties:
+        id:
+          type: string
+        parentId:
+          anyOf:
+          - type: string
+          - type: 'null'
+        description:
+          type: string
+        notes:
+          anyOf:
+          - type: string
+          - type: 'null'
+        url:
+          anyOf:
+          - type: string
+          - type: 'null'
+        position:
+          type: integer
+        roleIds:
+          items:
+            type: string
+          type: array
+      type: object
+      required:
+      - id
+      - parentId
+      - description
+      - notes
+      - url
+      - position
+      - roleIds
+    MenuItemUpdate:
+      properties:
+        description:
+          type: string
+          maxLength: 200
+          pattern: \S
+        position:
+          type: integer
+          maximum: 1000000.0
+          minimum: 0.0
+        parentId:
+          anyOf:
+          - type: string
+            maxLength: 26
+            minLength: 26
+          - type: 'null'
+          description: '`null` moves to the top level'
+        notes:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+        url:
+          anyOf:
+          - type: string
+            maxLength: 2000
+            minLength: 1
+          - type: 'null'
+      type: object
+    MenuTree:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/MenuItemOut'
+          type: array
+      type: object
+      required:
+      - items
+    SubjectMenu:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/MenuEntry'
+          type: array
       type: object
       required:
       - items

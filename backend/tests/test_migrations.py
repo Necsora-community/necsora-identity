@@ -26,6 +26,8 @@ def test_migrations_create_tables(client):
         "profile_roles",
         "profile_assignments",
         "group_inheritances",
+        "menu_items",
+        "menu_item_roles",
         "alembic_version",
     } <= tables
 
@@ -35,7 +37,7 @@ def test_migrations_are_idempotent(client):
     run_migrations(engine)  # already applied at startup: must be a no-op
     with engine.connect() as connection:
         version = connection.execute(text("SELECT version_num FROM alembic_version")).scalar()
-    assert version == "0011"
+    assert version == "0012"
 
 
 def test_dropping_the_fixed_roles_keeps_the_users(settings):

@@ -265,3 +265,32 @@ class GroupInheritance(Base):
     group_id: Mapped[str] = mapped_column(ForeignKey("groups.id"), primary_key=True)
     inherited_group_id: Mapped[str] = mapped_column(ForeignKey("groups.id"), primary_key=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
+class MenuItem(Base):
+    """A node of a tenant's menu."""
+
+    __tablename__ = "menu_items"
+    __table_args__ = (Index("ix_menu_items_parent", "customer_id", "tenant_id", "parent_id"),)
+
+    id: Mapped[str] = mapped_column(String(26), primary_key=True)
+    customer_id: Mapped[str] = mapped_column(String(64))
+    tenant_id: Mapped[str] = mapped_column(String(64))
+    parent_id: Mapped[str | None] = mapped_column(ForeignKey("menu_items.id"))  # None: top level
+    description: Mapped[str] = mapped_column(String(200))
+    notes: Mapped[str | None] = mapped_column(String(2000))
+    url: Mapped[str | None] = mapped_column(String(2000))
+    position: Mapped[int]  # among the items with the same parent
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
+class MenuItemRole(Base):
+    """A role whose holders see a menu item."""
+
+    __tablename__ = "menu_item_roles"
+    __table_args__ = (Index("ix_menu_item_roles_role", "role_id"),)
+
+    menu_item_id: Mapped[str] = mapped_column(ForeignKey("menu_items.id"), primary_key=True)
+    role_id: Mapped[str] = mapped_column(ForeignKey("roles.id"), primary_key=True)
+    customer_id: Mapped[str] = mapped_column(String(64))
+    tenant_id: Mapped[str] = mapped_column(String(64))

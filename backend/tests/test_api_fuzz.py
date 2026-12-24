@@ -13,6 +13,7 @@ CONTRACT = Path(__file__).parent.parent.parent / "api" / "openapi.yaml"
 # answered 422: a group cannot end before it starts, and roles name only declared permissions.
 CHECKS_RULES = {"createGroup", "updateGroup", "createRole", "updateRole", "setUpModulePermissions"}
 CHECKS_RULES |= {"createProfile", "updateProfile"}
+CHECKS_RULES |= {"createMenuItem", "updateMenuItem"}  # which URLs are links
 
 
 @pytest.fixture

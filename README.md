@@ -2,7 +2,7 @@
 
 Users, roles and agent clients per tenant, linked to an external identity provider
 
-> Status: `experimental` (v0.11). A [Necsora](https://necsora.com) component, generated from [component-template](https://github.com/Necsora-community/component-template).
+> Status: `experimental` (v0.12). A [Necsora](https://necsora.com) component, generated from [component-template](https://github.com/Necsora-community/component-template).
 
 ## Quickstart
 
@@ -37,6 +37,7 @@ Everything lives in an **application tenant**, which the calling application cho
 - A **profile** is a named set of roles, assigned to users, agents and groups like a role. It is valid from a day to an optional last day (UTC): outside them it grants nothing but keeps its roles and assignments. What a profile holds counts as it is at the time of each check.
 - Every module set up in a tenant has two predefined groups there, `admin` and `users`. Members of `admin` have every permission of that module (an agent within its scopes); `users` grants nothing by itself. Members of the `admin` group of `necsora-identity` can also read and manage groups and roles of their tenant without `necsora-identity:admin` in their token, if it is their own token (not an agent acting for them) and its `sub` is their `externalSubject`. Identity creates its two groups when it is installed (`installModule`); on a tenant installed earlier, install it again.
 - A **predefined role** is one a module creates. Administrators assign it but cannot change or delete it; withdrawn, it becomes an ordinary role called `<name> (<module>)`.
+- The **menu** of a tenant is a tree of items (description, notes, URL, order), at most 10 levels and 1000 items, managed by its administrators. Each item has zero or more roles. `getSubjectMenu` returns what a user or agent sees: the items with one of the roles they hold today (direct, through groups or profiles) and the items above them, which come without their URL and with `accessible: false` unless one of their roles is held too. Seeing an item grants no permission, and being in an `admin` group or an agent's scopes change nothing here. A URL is a path starting with `/` or an `http(s)` address.
 - A **group** is a set of users and agents of a tenant. Its name is unique there, ignoring case. It is valid from a day (by default the day it is created) to an optional last day, both UTC: outside them it keeps its members, but is not among their groups. Groups grant no permissions.
 - Deactivating a person or revoking an agent removes them from every group.
 - A **predefined group** is one a module creates when it is set up in a tenant. Its members are managed like any other; it cannot be renamed, dated or deleted until the module withdraws it, and then it becomes an ordinary group called `<name> (<module>)`.
@@ -83,6 +84,11 @@ The contract is [`api/openapi.yaml`](api/openapi.yaml) and is the source of trut
 | `addProfileRole`, `removeProfileRole` | `PUT`, `DELETE /v1/tenants/{tenantId}/profiles/{profileId}/roles/{roleId}` | admin |
 | `assignProfile`, `unassignProfile` | `PUT`, `DELETE /v1/tenants/{tenantId}/profiles/{profileId}/assignments/{subjectId}` | admin |
 | `listProfileAssignments` | `GET /v1/tenants/{tenantId}/profiles/{profileId}/assignments` | read |
+| `createMenuItem` | `POST /v1/tenants/{tenantId}/menu-items` | admin |
+| `listMenuItems`, `getMenuItem` | `GET /v1/tenants/{tenantId}/menu-items[/{menuItemId}]` | read |
+| `updateMenuItem`, `deleteMenuItem` | `PATCH`, `DELETE /v1/tenants/{tenantId}/menu-items/{menuItemId}` | admin |
+| `addMenuItemRole`, `removeMenuItemRole` | `PUT`, `DELETE /v1/tenants/{tenantId}/menu-items/{menuItemId}/roles/{roleId}` | admin |
+| `getSubjectMenu` | `GET /v1/tenants/{tenantId}/subjects/{subjectId}/menu` | read |
 | `setUpModuleGroups`, `removeModuleGroups` | `PUT`, `DELETE /v1/tenants/{tenantId}/modules/{module}/groups` | setup |
 
 Lists use cursor pagination (`limit`, `cursor`, `nextCursor`). Errors follow Problem Details (RFC 9457).
@@ -91,7 +97,7 @@ Lists use cursor pagination (`limit`, `cursor`, `nextCursor`). Errors follow Pro
 
 A module of an application that needs identity:
 
-1. declares `requires={"necsora-identity": "^0.11"}` (also `requires.components` in its manifest);
+1. declares `requires={"necsora-identity": "^0.12"}` (also `requires.components` in its manifest);
 2. in `on_install`, which also runs on upgrade and reinstall, calls `setUpModuleGroups` with the full list of its groups in that tenant, and `setUpModulePermissions` with its functions, types of data (each with the scope an agent needs) and predefined roles; a failure aborts its installation;
 3. in `on_uninstall` and `on_purge`, calls `removeModuleGroups` and `removeModulePermissions`.
 
@@ -124,6 +130,9 @@ Published as CloudEvents through a transactional outbox (an event exists if and 
 | `com.necsora.necsora-identity.profile.unassigned` | [`events/profile.unassigned.json`](events/profile.unassigned.json) |
 | `com.necsora.necsora-identity.group-inheritance.created` | [`events/group-inheritance.created.json`](events/group-inheritance.created.json) |
 | `com.necsora.necsora-identity.group-inheritance.deleted` | [`events/group-inheritance.deleted.json`](events/group-inheritance.deleted.json) |
+| `com.necsora.necsora-identity.menu-item.created` | [`events/menu-item.created.json`](events/menu-item.created.json) |
+| `com.necsora.necsora-identity.menu-item.updated` | [`events/menu-item.updated.json`](events/menu-item.updated.json) |
+| `com.necsora.necsora-identity.menu-item.deleted` | [`events/menu-item.deleted.json`](events/menu-item.deleted.json) |
 
 Every event carries `customerid` and `tenantid`. Full description in [`events/asyncapi.yaml`](events/asyncapi.yaml). To consume events from other components, add handlers in `backend/necsora_identity/handlers.py`: each runs at most once per event, in a transaction.
 
@@ -186,7 +195,7 @@ It installs [Spec Kit](https://github.com/github/spec-kit) and the [TDD extensio
 ```yaml
 components:
   - name: necsora-identity
-    version: ^0.11
+    version: ^0.12
 ```
 
 ## Keeping up with the template

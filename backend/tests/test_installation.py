@@ -127,3 +127,21 @@ def test_purge_deletes_inheritance_relations(client, auth):
     )
     client.put(f"{BASE}/groups/{a}/inherited-groups/{b}", headers=headers)
     assert client.delete(f"{BASE}/installation?purge=true", headers=headers).status_code == 204
+
+
+def test_purge_deletes_menus_of_that_tenant_only(client, auth):
+    headers = auth(auth.READ, auth.ADMIN)
+    other = "/v1/tenants/other"
+    for tenant in (BASE, other):
+        role = client.post(f"{tenant}/roles", json={"name": "r"}, headers=headers).json()["id"]
+        items = f"{tenant}/menu-items"
+        top = client.post(items, json={"description": "a"}, headers=headers).json()["id"]
+        body = {"description": "b", "parentId": top}
+        child = client.post(items, json=body, headers=headers).json()["id"]
+        client.put(f"{items}/{child}/roles/{role}", headers=headers)
+
+    assert client.delete(f"{BASE}/installation?purge=true", headers=headers).status_code == 204
+    client.put(f"{BASE}/installation", json={}, headers=headers)
+
+    assert client.get(f"{BASE}/menu-items", headers=headers).json()["items"] == []
+    assert len(client.get(f"{other}/menu-items", headers=headers).json()["items"]) == 2

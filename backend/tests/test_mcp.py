@@ -63,6 +63,8 @@ def test_tools_match_api_operations(server, auth):
         "listProfileAssignments",
         "addInheritedGroup", "removeInheritedGroup", "listInheritedGroups",
         "listInheritingGroups",
+        "createMenuItem", "listMenuItems", "getMenuItem", "updateMenuItem", "deleteMenuItem",
+        "addMenuItemRole", "removeMenuItemRole", "getSubjectMenu",
         "getInstallation", "installModule", "uninstallModule",
     }  # fmt: skip
     assert tools["listUsers"].annotations.read_only_hint is True

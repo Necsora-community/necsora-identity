@@ -15,7 +15,7 @@ from necsora_core.events import EventBus
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import COMPONENT, groups, inheritance, profiles
+from . import COMPONENT, groups, inheritance, menus, profiles
 from .api.common import in_tenant, now
 from .models import AgentClient, Permission, Role, RoleAssignment, RolePermission
 from .modules import free_name
@@ -138,9 +138,10 @@ def new_role(session: Session, tenant: Tenant, name: str, module: str = "") -> R
 
 
 def delete_role(session: Session, bus: EventBus, tenant: Tenant, role: Role) -> None:
-    """Delete a role and its assignments, and take it out of every profile. Of the assignments,
-    nothing is published."""
+    """Delete a role and its assignments, and take it out of every profile and menu item. Of the
+    assignments, nothing is published."""
     profiles.remove_role_everywhere(session, bus, tenant, role.id)
+    menus.remove_role_everywhere(session, bus, tenant, role.id)
     session.execute(delete(RoleAssignment).where(RoleAssignment.role_id == role.id))
     session.execute(delete(RolePermission).where(RolePermission.role_id == role.id))
     if session.execute(delete(Role).where(Role.id == role.id)).rowcount:
@@ -304,6 +305,15 @@ def role_sources(
         else Source(role_id, "group", holder, profile_id)
         for holder, profile_id, role_id in given
     ]
+
+
+def held_roles(session: Session, tenant: Tenant, subject_id: str) -> set[str]:
+    """The roles a user or agent holds today; none if deactivated or revoked."""
+    if _checked_subject(session, tenant, subject_id).status != "active":
+        return set()
+    counted = inheritance.valid_groups_of(session, tenant, subject_id, now().date())
+    group_ids = [group.id for group in session.scalars(counted)]
+    return {s.role_id for s in role_sources(session, tenant, subject_id, group_ids)}
 
 
 def effective(session: Session, tenant: Tenant, subject_id: str) -> dict[Ref, list[Source]]:

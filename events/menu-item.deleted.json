@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "menu-item.deleted data",
+  "type": "object",
+  "required": [
+    "menuItemId"
+  ],
+  "properties": {
+    "menuItemId": {
+      "type": "string",
+      "description": "ULID of the menu item"
+    }
+  },
+  "additionalProperties": false
+}

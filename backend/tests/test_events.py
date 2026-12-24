@@ -315,3 +315,39 @@ def test_inheritance_publishes_one_event_per_relation(client, auth):
     for name, event in zip(names, events(), strict=True):
         schema = EVENTS_DIR / f"group-inheritance.{name}.json"
         jsonschema.validate(event["data"], json.loads(schema.read_text(encoding="utf-8")))
+
+
+def test_menu_items_publish_events(client, auth):
+    headers = auth(auth.READ, auth.ADMIN)
+    base = "/v1/tenants/fit-point"
+    role, other = (
+        client.post(f"{base}/roles", json={"name": n}, headers=headers).json()["id"] for n in "ro"
+    )
+    body = {"description": "Sales", "notes": "private"}
+    item = client.post(f"{base}/menu-items", json=body, headers=headers).json()["id"]
+    path = f"{base}/menu-items/{item}"
+    client.patch(path, json={"url": "/sales"}, headers=headers)
+    client.patch(path, json={"url": "/sales"}, headers=headers)  # nothing changes
+    client.put(f"{path}/roles/{role}", headers=headers)
+    client.put(f"{path}/roles/{role}", headers=headers)
+    client.delete(f"{path}/roles/{role}", headers=headers)
+    client.delete(f"{path}/roles/{role}", headers=headers)
+    client.put(f"{path}/roles/{other}", headers=headers)
+    client.delete(f"{base}/roles/{other}", headers=headers)
+    client.delete(path, headers=headers)
+
+    def events():
+        return [e for e in published_events(client) if ".menu-item." in e["type"]]
+
+    assert wait_until(lambda: len(events()) == 7)
+    time.sleep(0.2)
+    names = [e["type"].split(".", 3)[3].split(".")[1] for e in events()]
+    assert names == ["created"] + ["updated"] * 5 + ["deleted"]
+    assert [e["data"].get("roleIds") for e in events()] == [
+        [], [], [role], [], [other], [], None,
+    ]  # fmt: skip
+    for name, event in zip(names, events(), strict=True):
+        assert event["subject"] == item
+        assert "notes" not in event["data"]
+        schema = EVENTS_DIR / f"menu-item.{name}.json"
+        jsonschema.validate(event["data"], json.loads(schema.read_text(encoding="utf-8")))
