@@ -97,6 +97,7 @@ class SourceOut(CamelModel):
     role_id: str | None = None
     via: Literal["direct", "group", "admin-group"]
     group_id: str | None = None
+    profile_id: str | None = None
 
 
 class SubjectPermission(PermissionRef):

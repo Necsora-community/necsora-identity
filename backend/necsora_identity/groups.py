@@ -81,6 +81,19 @@ def find_member(
     raise NotFound(f"Member {member_id} does not exist")
 
 
+def find_subject(
+    session: Session, tenant: Tenant, subject_id: str, *, lock: bool = False
+) -> tuple[str, object]:
+    """The user, agent or group of the tenant with this id, and which of the three it is."""
+    try:
+        return find_member(session, tenant, subject_id, lock=lock)
+    except NotFound:
+        try:
+            return "group", get_group(session, tenant, subject_id, lock=lock)
+        except NotFound:
+            raise NotFound(f"Subject {subject_id} does not exist") from None
+
+
 def add_member(
     session: Session, bus: EventBus, tenant: Tenant, group: Group, member_id: str
 ) -> GroupMember:

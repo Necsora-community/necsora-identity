@@ -100,3 +100,21 @@ def test_installing_identity_creates_its_admin_and_users_groups(client, auth):
     client.delete(f"{BASE}/installation", headers=headers)
     client.put(f"{BASE}/installation", json={}, headers=headers)
     assert own() == first
+
+
+def test_purge_deletes_profiles_of_that_tenant_only(client, auth):
+    headers = auth(auth.READ, auth.ADMIN)
+    other = "/v1/tenants/other"
+    for tenant in (BASE, other):
+        role = client.post(f"{tenant}/roles", json={"name": "r"}, headers=headers).json()["id"]
+        profile = client.post(f"{tenant}/profiles", json={"name": "p"}, headers=headers).json()
+        path = f"{tenant}/profiles/{profile['id']}"
+        client.put(f"{path}/roles/{role}", headers=headers)
+        group = client.post(f"{tenant}/groups", json={"name": "g"}, headers=headers).json()["id"]
+        client.put(f"{path}/assignments/{group}", headers=headers)
+
+    assert client.delete(f"{BASE}/installation?purge=true", headers=headers).status_code == 204
+    client.put(f"{BASE}/installation", json={}, headers=headers)
+
+    assert client.get(f"{BASE}/profiles", headers=headers).json()["items"] == []
+    assert len(client.get(f"{other}/profiles", headers=headers).json()["items"]) == 1

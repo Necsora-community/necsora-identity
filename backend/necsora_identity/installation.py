@@ -15,6 +15,9 @@ from .models import (
     Group,
     GroupMember,
     Permission,
+    Profile,
+    ProfileAssignment,
+    ProfileRole,
     Role,
     RoleAssignment,
     RolePermission,
@@ -24,9 +27,20 @@ from .models import (
 
 
 def _purge(session: Session, tenant: Tenant) -> None:
-    # in the order of their references: assignments to roles, memberships to groups, agents to users
-    tables = (RoleAssignment, RolePermission, Role, Permission, GroupMember, Group, AgentClient)
-    for model in (*tables, User):
+    # in the order of their references
+    for model in (
+        ProfileAssignment,
+        ProfileRole,
+        Profile,
+        RoleAssignment,
+        RolePermission,
+        Role,
+        Permission,
+        GroupMember,
+        Group,
+        AgentClient,
+        User,
+    ):
         session.execute(
             delete(model).where(
                 model.customer_id == tenant.customer_id, model.tenant_id == tenant.id

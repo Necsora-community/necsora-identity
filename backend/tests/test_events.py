@@ -242,3 +242,43 @@ def test_role_changes_publish_events(client, auth):
         assert event["subject"] == role
         schema = json.loads((EVENTS_DIR / f"{name}.json").read_text(encoding="utf-8"))
         jsonschema.validate(event["data"], schema)
+
+
+def test_profile_changes_publish_events(client, auth):
+    headers = auth(auth.READ, auth.ADMIN)
+    base = "/v1/tenants/fit-point"
+    user = client.post(
+        f"{base}/users", json={"email": "a@example.test", "displayName": "Ada"}, headers=headers
+    ).json()["id"]
+    role = client.post(f"{base}/roles", json={"name": "Clerk"}, headers=headers).json()["id"]
+    profile = client.post(f"{base}/profiles", json={"name": "Office"}, headers=headers).json()
+    path = f"{base}/profiles/{profile['id']}"
+    client.put(f"{path}/roles/{role}", headers=headers)
+    client.put(f"{path}/roles/{role}", headers=headers)  # nothing new
+    client.patch(path, json={"name": "Office"}, headers=headers)
+    client.put(f"{path}/assignments/{user}", headers=headers)
+    client.put(f"{path}/assignments/{user}", headers=headers)
+    client.delete(f"{base}/roles/{role}", headers=headers)
+    client.post(f"{base}/users/{user}/deactivation", headers=headers)
+    client.delete(path, headers=headers)
+
+    def events():
+        return [e for e in published_events(client) if ".profile." in e["type"]]
+
+    assert wait_until(lambda: len(events()) == 6)
+    time.sleep(0.2)
+    names = [e["type"].split(".", 3)[3] for e in events()]
+    assert names == [
+        "profile.created",
+        "profile.updated",
+        "profile.assigned",
+        "profile.updated",
+        "profile.unassigned",
+        "profile.deleted",
+    ]
+    assert events()[1]["data"]["roleIds"] == [role]
+    assert events()[3]["data"]["roleIds"] == []
+    for name, event in zip(names, events(), strict=True):
+        assert event["subject"] == profile["id"]
+        schema = json.loads((EVENTS_DIR / f"{name}.json").read_text(encoding="utf-8"))
+        jsonschema.validate(event["data"], schema)

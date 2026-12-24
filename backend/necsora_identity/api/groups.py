@@ -81,7 +81,7 @@ class MembershipPage(CamelModel):
     next_cursor: str | None = None
 
 
-def _check_dates(valid_from: date, valid_to: date | None) -> None:
+def check_dates(valid_from: date, valid_to: date | None) -> None:
     if valid_to is not None and valid_to < valid_from:
         raise Problem(422, "invalid-dates", "Invalid dates", "The end date is before the start")
 
@@ -105,7 +105,7 @@ def create_group(
     unique in the tenant, ignoring case. Without `validFrom` the group is valid from today (UTC)."""
     created = now()
     valid_from = body.valid_from or created.date()
-    _check_dates(valid_from, body.valid_to)
+    check_dates(valid_from, body.valid_to)
     group = Group(
         id=new_ulid(),
         customer_id=tenant.customer_id,
@@ -191,7 +191,7 @@ def update_group(
         group.valid_from = body.valid_from
     if "valid_to" in sent:
         group.valid_to = body.valid_to
-    _check_dates(group.valid_from, group.valid_to)
+    check_dates(group.valid_from, group.valid_to)
     if groups.group_data(group) == before:
         return group
     try:

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "profile.unassigned data",
+  "type": "object",
+  "required": [
+    "profileId",
+    "subjectId",
+    "subjectType"
+  ],
+  "properties": {
+    "profileId": {
+      "type": "string",
+      "description": "ULID of the profile"
+    },
+    "subjectId": {
+      "type": "string",
+      "description": "ULID of the user, agent or group"
+    },
+    "subjectType": {
+      "type": "string",
+      "enum": [
+        "user",
+        "agent",
+        "group"
+      ]
+    }
+  },
+  "additionalProperties": false
+}

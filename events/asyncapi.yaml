@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: necsora-identity events
-  version: 0.5.0
+  version: 0.6.0
   description: >
     Events published by necsora-identity. `customerid` is the customer tenant and `tenantid` the application tenant. Every message is a CloudEvents 1.0 envelope
     (structured JSON) as defined by the Necsora conventions; the schemas below describe `data`.
@@ -77,6 +77,31 @@ channels:
     messages:
       roleUnassigned:
         $ref: "#/components/messages/roleUnassigned"
+  profileCreated:
+    address: necsora.necsora-identity.profile.created
+    messages:
+      profileCreated:
+        $ref: "#/components/messages/profileCreated"
+  profileUpdated:
+    address: necsora.necsora-identity.profile.updated
+    messages:
+      profileUpdated:
+        $ref: "#/components/messages/profileUpdated"
+  profileDeleted:
+    address: necsora.necsora-identity.profile.deleted
+    messages:
+      profileDeleted:
+        $ref: "#/components/messages/profileDeleted"
+  profileAssigned:
+    address: necsora.necsora-identity.profile.assigned
+    messages:
+      profileAssigned:
+        $ref: "#/components/messages/profileAssigned"
+  profileUnassigned:
+    address: necsora.necsora-identity.profile.unassigned
+    messages:
+      profileUnassigned:
+        $ref: "#/components/messages/profileUnassigned"
 
 operations:
   publishUserCreated:
@@ -135,6 +160,26 @@ operations:
     action: send
     channel:
       $ref: "#/channels/roleUnassigned"
+  publishProfileCreated:
+    action: send
+    channel:
+      $ref: "#/channels/profileCreated"
+  publishProfileUpdated:
+    action: send
+    channel:
+      $ref: "#/channels/profileUpdated"
+  publishProfileDeleted:
+    action: send
+    channel:
+      $ref: "#/channels/profileDeleted"
+  publishProfileAssigned:
+    action: send
+    channel:
+      $ref: "#/channels/profileAssigned"
+  publishProfileUnassigned:
+    action: send
+    channel:
+      $ref: "#/channels/profileUnassigned"
 
 components:
   messages:
@@ -208,3 +253,28 @@ components:
       contentType: application/cloudevents+json
       payload:
         $ref: "./role.unassigned.json"
+    profileCreated:
+      name: com.necsora.necsora-identity.profile.created
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./profile.created.json"
+    profileUpdated:
+      name: com.necsora.necsora-identity.profile.updated
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./profile.updated.json"
+    profileDeleted:
+      name: com.necsora.necsora-identity.profile.deleted
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./profile.deleted.json"
+    profileAssigned:
+      name: com.necsora.necsora-identity.profile.assigned
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./profile.assigned.json"
+    profileUnassigned:
+      name: com.necsora.necsora-identity.profile.unassigned
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./profile.unassigned.json"

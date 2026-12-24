@@ -80,7 +80,9 @@ def test_admin_members_have_every_permission_of_their_module(client, headers, mo
     roles.set_up(functions=["run"], module="reports")
     assert roles.allowed(user, {"module": "reports", "kind": "function", "name": "run"}) is False
     source = roles.permissions_of(user).json()["items"][0]["sources"]
-    assert source == [{"roleId": None, "via": "admin-group", "groupId": groups["admin"]}]
+    assert source == [
+        {"roleId": None, "via": "admin-group", "groupId": groups["admin"], "profileId": None}
+    ]
 
 
 def test_an_admin_agent_stays_within_its_scopes(client, headers, module, make, roles):
