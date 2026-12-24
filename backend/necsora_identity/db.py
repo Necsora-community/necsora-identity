@@ -10,7 +10,7 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 from fastapi import Request
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
@@ -52,3 +52,13 @@ def get_session(request: Request) -> Iterator[Session]:
     """FastAPI dependency: one session per request."""
     with request.app.state.session_factory() as session:
         yield session
+
+
+def lock_tenant(session: Session, customer_id: str, tenant_id: str) -> None:
+    """Make the transactions that call this for one tenant run one after the other, until they
+    end. For changes whose rules span several rows. Postgres only: SQLite gets no lock."""
+    if session.get_bind().dialect.name == "postgresql":
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:c), hashtext(:t))"),
+            {"c": customer_id, "t": tenant_id},
+        )

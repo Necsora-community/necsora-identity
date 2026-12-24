@@ -16,16 +16,16 @@ description: "Task list for group inheritance"
 
 ## Phase 1: Setup
 
-- [ ] T001 Confirm that specs 001 to 005 are implemented (`backend/necsora_identity/groups.py`, `permissions.py`, migration `0010` applied) and that `make test && make lint` are green; stop if not
+- [X] T001 Confirm that specs 001 to 005 are implemented (`backend/necsora_identity/groups.py`, `permissions.py`, migration `0010` applied) and that `make test && make lint` are green; stop if not
 
 ---
 
 ## Phase 2: Foundational (blocks all stories)
 
-- [ ] T002 Add `GroupInheritance` (table `group_inheritances`) to `backend/necsora_identity/models.py`: `customer_id`, `tenant_id` String(64); `group_id` String(26) "the inheriting group"; `inherited_group_id` String(26) "the inherited group"; `created_at` UTC; "Primary key: `customer_id, tenant_id, group_id, inherited_group_id`"; "Index: `customer_id, tenant_id, inherited_group_id`"
-- [ ] T003 Add `backend/necsora_identity/migrations/versions/0011_group_inheritances.py` (down_revision `0010`, with downgrade) and expect the table and version `0011` in `backend/tests/test_migrations.py`
-- [ ] T004 Create `backend/necsora_identity/inheritance.py` (no HTTP code) that loads a tenant's relations and group validity
-- [ ] T005 In `backend/necsora_identity/installation.py` purge the relations before the groups, and check it in `backend/tests/test_installation.py`
+- [X] T002 Add `GroupInheritance` (table `group_inheritances`) to `backend/necsora_identity/models.py`: `customer_id`, `tenant_id` String(64); `group_id` String(26) "the inheriting group"; `inherited_group_id` String(26) "the inherited group"; `created_at` UTC; "Primary key: `customer_id, tenant_id, group_id, inherited_group_id`"; "Index: `customer_id, tenant_id, inherited_group_id`"
+- [X] T003 Add `backend/necsora_identity/migrations/versions/0011_group_inheritances.py` (down_revision `0010`, with downgrade) and expect the table and version `0011` in `backend/tests/test_migrations.py`
+- [X] T004 Create `backend/necsora_identity/inheritance.py` (no HTTP code) that loads a tenant's relations and group validity
+- [X] T005 In `backend/necsora_identity/installation.py` purge the relations before the groups, and check it in `backend/tests/test_installation.py`
 
 **Checkpoint**: migrations apply, existing tests pass.
 
@@ -39,22 +39,22 @@ description: "Task list for group inheritance"
 
 ### Tests (write first, see them fail)
 
-- [ ] T006 [P] [US1] Create `backend/tests/test_group_inheritance.py`: one-way inheritance for users and agents, also for existing members; chains and several parents; self, cycle and an 11th relation in a chain are 409, also when joining two chains; other tenant is 404; an inheriting or intermediate group not valid passes nothing; an inherited group not valid still lists them, is not among their groups and passes nothing on; removal or relation deletion ends the membership unless direct or by another path; roles, profiles and module `admin` apply to inherited members; an inherited member of identity's `admin` can administer; deleting a group drops its relations
-- [ ] T007 [P] [US1] In `backend/tests/test_events.py` cover `group-inheritance.created` and `deleted` (also on group deletion), none on repetition or per inherited member, none on purge
-- [ ] T008 [P] [US1] In `backend/tests/test_mcp.py` add `addInheritedGroup`, `removeInheritedGroup`, `listInheritedGroups`, `listInheritingGroups` to the expected tools
+- [X] T006 [P] [US1] Create `backend/tests/test_group_inheritance.py`: one-way inheritance for users and agents, also for existing members; chains and several parents; self, cycle and an 11th relation in a chain are 409, also when joining two chains; other tenant is 404; an inheriting or intermediate group not valid passes nothing; an inherited group not valid still lists them, is not among their groups and passes nothing on; removal or relation deletion ends the membership unless direct or by another path; roles, profiles and module `admin` apply to inherited members; an inherited member of identity's `admin` can administer; deleting a group drops its relations
+- [X] T007 [P] [US1] In `backend/tests/test_events.py` cover `group-inheritance.created` and `deleted` (also on group deletion), none on repetition or per inherited member, none on purge
+- [X] T008 [P] [US1] In `backend/tests/test_mcp.py` add `addInheritedGroup`, `removeInheritedGroup`, `listInheritedGroups`, `listInheritingGroups` to the expected tools
 
 ### Contracts
 
-- [ ] T009 [P] [US1] Add those four operations to `api/openapi.yaml` as in `specs/006-group-inheritance/contracts/api.md`
-- [ ] T010 [P] [US1] Add `events/group-inheritance.created.json` and `deleted.json` (`groupId`, `inheritedGroupId`, both required), and declare them in `events/asyncapi.yaml` and `component.yaml`
+- [X] T009 [P] [US1] Add those four operations to `api/openapi.yaml` as in `specs/006-group-inheritance/contracts/api.md`
+- [X] T010 [P] [US1] Add `events/group-inheritance.created.json` and `deleted.json` (`groupId`, `inheritedGroupId`, both required), and declare them in `events/asyncapi.yaml` and `component.yaml`
 
 ### Implementation
 
-- [ ] T011 [US1] In `backend/necsora_identity/inheritance.py` add and remove relations: reject "A = B, if B already reaches A, or if (longest chain ending at A) + 1 + (longest chain starting at B) exceeds 10", ignoring validity; on PostgreSQL take `pg_advisory_xact_lock` on customer and tenant first; publish `group-inheritance.created` and `group-inheritance.deleted` in the same transaction, only when something changes
-- [ ] T012 [US1] In `backend/necsora_identity/inheritance.py` compute members of a group and groups of a member on a date: an invalid group neither starts nor passes a membership; the receiving group still lists its members; each member or group appears once, also across pages
-- [ ] T013 [US1] In `backend/necsora_identity/api/groups.py` implement the four operations, with the administration dependencies of `api/common.py`
-- [ ] T014 [US1] Use the computation of T012 in `backend/necsora_identity/groups.py`, so that member lists, permission checks (`permissions.py`) and the identity `admin` test (`api/common.py`) include inherited members
-- [ ] T015 [US1] In `backend/necsora_identity/api/groups.py` drop a deleted group's relations, publishing `group-inheritance.deleted` for each
+- [X] T011 [US1] In `backend/necsora_identity/inheritance.py` add and remove relations: reject "A = B, if B already reaches A, or if (longest chain ending at A) + 1 + (longest chain starting at B) exceeds 10", ignoring validity; on PostgreSQL take `pg_advisory_xact_lock` on customer and tenant first; publish `group-inheritance.created` and `group-inheritance.deleted` in the same transaction, only when something changes
+- [X] T012 [US1] In `backend/necsora_identity/inheritance.py` compute members of a group and groups of a member on a date: an invalid group neither starts nor passes a membership; the receiving group still lists its members; each member or group appears once, also across pages
+- [X] T013 [US1] In `backend/necsora_identity/api/groups.py` implement the four operations, with the administration dependencies of `api/common.py`
+- [X] T014 [US1] Use the computation of T012 in `backend/necsora_identity/groups.py`, so that member lists, permission checks (`permissions.py`) and the identity `admin` test (`api/common.py`) include inherited members
+- [X] T015 [US1] In `backend/necsora_identity/api/groups.py` drop a deleted group's relations, publishing `group-inheritance.deleted` for each
 
 **Checkpoint**: US1 works; `make test` is green.
 
@@ -66,10 +66,10 @@ description: "Task list for group inheritance"
 
 **Independent test**: list the members of B with one direct and one inherited member.
 
-- [ ] T016 [P] [US2] In `backend/tests/test_group_inheritance.py` cover: `direct` and `viaGroupIds` in members and in groups of a member; one item per member or group across pages; removing an inherited-only member is 409 naming the origin; adding an inherited member records the direct membership, which stays; removing it from a member also inherited leaves them in
-- [ ] T017 [P] [US2] In `api/openapi.yaml` add `direct` and `viaGroupIds` to the items of `listGroupMembers` and `listMemberGroups`, and the 409 of `removeGroupMember`
-- [ ] T018 [US2] In `backend/necsora_identity/inheritance.py` return the origins: the groups with the direct addition
-- [ ] T019 [US2] In `backend/necsora_identity/api/groups.py` return `direct` and `viaGroupIds`, and answer 409 to removing an inherited-only member
+- [X] T016 [P] [US2] In `backend/tests/test_group_inheritance.py` cover: `direct` and `viaGroupIds` in members and in groups of a member; one item per member or group across pages; removing an inherited-only member is 409 naming the origin; adding an inherited member records the direct membership, which stays; removing it from a member also inherited leaves them in
+- [X] T017 [P] [US2] In `api/openapi.yaml` add `direct` and `viaGroupIds` to the items of `listGroupMembers` and `listMemberGroups`, and the 409 of `removeGroupMember`
+- [X] T018 [US2] In `backend/necsora_identity/inheritance.py` return the origins: the groups with the direct addition
+- [X] T019 [US2] In `backend/necsora_identity/api/groups.py` return `direct` and `viaGroupIds`, and answer 409 to removing an inherited-only member
 
 **Checkpoint**: both stories work.
 
@@ -77,10 +77,10 @@ description: "Task list for group inheritance"
 
 ## Phase 5: Polish
 
-- [ ] T020 [P] Document inheritance in `README.md` and `component.yaml` (`agent.summary`)
-- [ ] T021 Release the next minor version: `backend/pyproject.toml`, `component.yaml`, `api/openapi.yaml`, `events/asyncapi.yaml`, `README.md`, `CHANGELOG.md`
-- [ ] T022 Run `make test`, `make lint` and the scenarios of `specs/006-group-inheritance/quickstart.md`
-- [ ] T023 On PostgreSQL, measure with 10,000 members at the bottom of a 10-level chain (goal: p95 under 200 ms) and record it in `specs/006-group-inheritance/quickstart.md`, and check that two concurrent requests creating opposite relations leave only one (the other gets 409)
+- [X] T020 [P] Document inheritance in `README.md` and `component.yaml` (`agent.summary`)
+- [X] T021 Release the next minor version: `backend/pyproject.toml`, `component.yaml`, `api/openapi.yaml`, `events/asyncapi.yaml`, `README.md`, `CHANGELOG.md`
+- [X] T022 Run `make test`, `make lint` and the scenarios of `specs/006-group-inheritance/quickstart.md`
+- [X] T023 On PostgreSQL, measure with 10,000 members at the bottom of a 10-level chain (goal: p95 under 200 ms) and record it in `specs/006-group-inheritance/quickstart.md`, and check that two concurrent requests creating opposite relations leave only one (the other gets 409)
 
 ---
 

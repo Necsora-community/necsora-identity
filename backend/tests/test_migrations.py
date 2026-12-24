@@ -25,6 +25,7 @@ def test_migrations_create_tables(client):
         "profiles",
         "profile_roles",
         "profile_assignments",
+        "group_inheritances",
         "alembic_version",
     } <= tables
 
@@ -34,7 +35,7 @@ def test_migrations_are_idempotent(client):
     run_migrations(engine)  # already applied at startup: must be a no-op
     with engine.connect() as connection:
         version = connection.execute(text("SELECT version_num FROM alembic_version")).scalar()
-    assert version == "0010"
+    assert version == "0011"
 
 
 def test_dropping_the_fixed_roles_keeps_the_users(settings):
@@ -57,3 +58,12 @@ def test_dropping_the_fixed_roles_keeps_the_users(settings):
         assert "role" not in columns
         assert connection.execute(text("SELECT email FROM users")).scalar() == "a@example.test"
     engine.dispose()
+
+
+def test_migrations_that_alter_tables_name_the_schema():
+    """On Postgres ``ALTER TABLE`` does not follow the schema translation that creating and
+    dropping tables do; SQLite, used here, has no schemas and cannot tell."""
+    for path in (MIGRATIONS_DIR / "versions").glob("*.py"):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if "batch_alter_table(" in line or "op.add_column(" in line:
+                assert "schema=" in line, f"{path.name}: {line.strip()}"

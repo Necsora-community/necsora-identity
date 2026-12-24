@@ -13,6 +13,7 @@ from . import COMPONENT, __version__, modules
 from .models import (
     AgentClient,
     Group,
+    GroupInheritance,
     GroupMember,
     Permission,
     Profile,
@@ -37,6 +38,7 @@ def _purge(session: Session, tenant: Tenant) -> None:
         Role,
         Permission,
         GroupMember,
+        GroupInheritance,
         Group,
         AgentClient,
         User,

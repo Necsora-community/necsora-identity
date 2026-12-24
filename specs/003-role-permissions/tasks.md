@@ -110,7 +110,7 @@ user and to a group, and list the assignments.
 - [X] T028 [P] In `README.md` and `component.yaml` (`agent.summary` and `examples`) replace the fixed roles with roles and permissions, and say that the setup scope is for modules only
 - [X] T029 Release the next minor version: `backend/pyproject.toml`, `component.yaml`, `api/openapi.yaml`, `events/asyncapi.yaml`, `README.md`, and a `CHANGELOG.md` entry that states the breaking change and that old roles are not converted
 - [X] T030 Run `make test`, `make lint` and the scenarios of `specs/003-role-permissions/quickstart.md`
-- [ ] T031 On PostgreSQL, measure one permission check for a subject in 20 groups of a tenant with 100 roles (goal: p95 under 200 ms) and record it in `specs/003-role-permissions/quickstart.md`
+- [X] T031 On PostgreSQL, measure one permission check for a subject in 20 groups of a tenant with 100 roles (goal: p95 under 200 ms) and record it in `specs/003-role-permissions/quickstart.md`
 
 ---
 

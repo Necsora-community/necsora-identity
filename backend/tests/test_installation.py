@@ -118,3 +118,12 @@ def test_purge_deletes_profiles_of_that_tenant_only(client, auth):
 
     assert client.get(f"{BASE}/profiles", headers=headers).json()["items"] == []
     assert len(client.get(f"{other}/profiles", headers=headers).json()["items"]) == 1
+
+
+def test_purge_deletes_inheritance_relations(client, auth):
+    headers = auth(auth.READ, auth.ADMIN)
+    a, b = (
+        client.post(f"{BASE}/groups", json={"name": n}, headers=headers).json()["id"] for n in "ab"
+    )
+    client.put(f"{BASE}/groups/{a}/inherited-groups/{b}", headers=headers)
+    assert client.delete(f"{BASE}/installation?purge=true", headers=headers).status_code == 204

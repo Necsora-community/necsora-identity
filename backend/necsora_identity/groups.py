@@ -3,14 +3,12 @@
 Every function works inside the caller's transaction: nothing is committed here.
 """
 
-from datetime import date
-
 from necsora_core import Conflict, NotFound, Tenant
 from necsora_core.events import EventBus
-from sqlalchemy import Select, delete, or_, select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import COMPONENT
+from . import COMPONENT, inheritance
 from .api.common import in_tenant, now
 from .models import AgentClient, Group, GroupMember, User
 
@@ -121,6 +119,7 @@ def remove_member(
     find_member(session, tenant, member_id)
     membership = session.get(GroupMember, (group.id, member_id))
     if membership is None:
+        _check_not_inherited(session, tenant, group, member_id)
         return
     # The row count tells whether this request is the one that removed it.
     removed = session.execute(
@@ -139,6 +138,18 @@ def delete_group(session: Session, bus: EventBus, tenant: Tenant, group: Group) 
         publish(session, bus, tenant, GROUP_DELETED, group.id, {})
 
 
+def _check_not_inherited(session: Session, tenant: Tenant, group: Group, member_id: str) -> None:
+    query = select(GroupMember.group_id).where(
+        GroupMember.member_id == member_id,
+        GroupMember.group_id.in_(inheritance.contributors(session, tenant, group.id, now().date())),
+    )
+    if origins := sorted(session.scalars(query)):
+        raise Conflict(
+            "The membership is inherited; remove the member from where it was added: "
+            + ", ".join(origins)
+        )
+
+
 def remove_from_all_groups(session: Session, bus: EventBus, tenant: Tenant, member_id: str) -> None:
     """For a deactivated user or a revoked agent."""
     query = select(GroupMember).where(
@@ -147,17 +158,3 @@ def remove_from_all_groups(session: Session, bus: EventBus, tenant: Tenant, memb
     for membership in list(session.scalars(query.order_by(GroupMember.group_id))):
         session.delete(membership)
         _publish_member(session, bus, tenant, MEMBER_REMOVED, membership)
-
-
-def valid_groups_of(tenant: Tenant, member_id: str, on: date) -> Select:
-    """The groups a member belongs to that are valid on ``on``: both ends included."""
-    return (
-        select(Group)
-        .join(GroupMember, GroupMember.group_id == Group.id)
-        .where(
-            in_tenant(GroupMember, tenant),
-            GroupMember.member_id == member_id,
-            Group.valid_from <= on,
-            or_(Group.valid_to.is_(None), Group.valid_to >= on),
-        )
-    )

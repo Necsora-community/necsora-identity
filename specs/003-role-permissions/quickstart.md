@@ -21,3 +21,10 @@ Use [the operations](contracts/api.md).
 | 8 | Remove the module's permissions | check `false`; role ordinary, `accountant (billing)` |
 | 9 | Deactivate the user | `false`, assignments gone |
 | 10 | Migrate a database with users holding old roles | users kept, no role, no assignment |
+
+
+## Measured (2026-12-24)
+
+PostgreSQL 17 in a local container, one client, 200 requests each, p95.
+Permission check for a subject in 20 groups of a tenant with 100 roles: 30.5 ms (goal: 200 ms).
+Scenarios 1 to 9 passed on the same server; scenario 10 is covered by `test_migrations.py`.

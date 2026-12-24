@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: necsora-identity events
-  version: 0.6.0
+  version: 0.7.0
   description: >
     Events published by necsora-identity. `customerid` is the customer tenant and `tenantid` the application tenant. Every message is a CloudEvents 1.0 envelope
     (structured JSON) as defined by the Necsora conventions; the schemas below describe `data`.
@@ -102,6 +102,16 @@ channels:
     messages:
       profileUnassigned:
         $ref: "#/components/messages/profileUnassigned"
+  groupInheritanceCreated:
+    address: necsora.necsora-identity.group-inheritance.created
+    messages:
+      groupInheritanceCreated:
+        $ref: "#/components/messages/groupInheritanceCreated"
+  groupInheritanceDeleted:
+    address: necsora.necsora-identity.group-inheritance.deleted
+    messages:
+      groupInheritanceDeleted:
+        $ref: "#/components/messages/groupInheritanceDeleted"
 
 operations:
   publishUserCreated:
@@ -180,6 +190,14 @@ operations:
     action: send
     channel:
       $ref: "#/channels/profileUnassigned"
+  publishGroupInheritanceCreated:
+    action: send
+    channel:
+      $ref: "#/channels/groupInheritanceCreated"
+  publishGroupInheritanceDeleted:
+    action: send
+    channel:
+      $ref: "#/channels/groupInheritanceDeleted"
 
 components:
   messages:
@@ -278,3 +296,13 @@ components:
       contentType: application/cloudevents+json
       payload:
         $ref: "./profile.unassigned.json"
+    groupInheritanceCreated:
+      name: com.necsora.necsora-identity.group-inheritance.created
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./group-inheritance.created.json"
+    groupInheritanceDeleted:
+      name: com.necsora.necsora-identity.group-inheritance.deleted
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./group-inheritance.deleted.json"

@@ -2,7 +2,7 @@ apiVersion: necsora.com/v0
 kind: Component
 metadata:
   name: necsora-identity
-  version: 0.9.0
+  version: 0.10.0
   description: "Users, roles and agent clients per tenant, linked to an external identity provider"
   license: AGPL-3.0-only
   repository: https://github.com/Necsora-community/necsora-identity
@@ -10,7 +10,7 @@ metadata:
   maturity: experimental
 
 runtime:
-  image: ghcr.io/necsora-community/necsora-identity:0.9.0
+  image: ghcr.io/necsora-community/necsora-identity:0.10.0
   port: 8080
 
 provides:
@@ -75,6 +75,12 @@ provides:
     - type: com.necsora.necsora-identity.profile.unassigned
       schema: ./events/profile.unassigned.json
       description: "A profile was taken away: on request, deactivation, revocation or group deletion"
+    - type: com.necsora.necsora-identity.group-inheritance.created
+      schema: ./events/group-inheritance.created.json
+      description: "A group started inheriting from another"
+    - type: com.necsora.necsora-identity.group-inheritance.deleted
+      schema: ./events/group-inheritance.deleted.json
+      description: "A group stopped inheriting from another"
   mcp:
     enabled: true
     path: /mcp
@@ -110,7 +116,8 @@ agent:
     tenant, valid between two days; they grant no permissions, and listMemberGroups says which
     groups someone is in today. Modules create predefined groups with setUpModuleGroups when
     they are set up in a tenant; those cannot be renamed or deleted. Every module has an admin
-    group, whose members hold all its permissions, and a users group. Every call names the application tenant in
+    group, whose members hold all its permissions, and a users group. A group can inherit from
+    another (addInheritedGroup): its members then belong to the other too, not the reverse. Every call names the application tenant in
     the path (/v1/tenants/{tenantId}/...), chosen by the calling application; a tenant needs
     no setup, it exists as soon as something is stored under it. uninstallModule closes a
     tenant and keeps its data (purge=true deletes it); installModule opens it again. Use it to resolve an

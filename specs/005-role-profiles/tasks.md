@@ -82,7 +82,7 @@ description: "Task list for profiles"
 - [X] T022 [P] Document profiles in `README.md` and `component.yaml` (`agent.summary`)
 - [X] T023 Release the next minor version: `backend/pyproject.toml`, `component.yaml`, `api/openapi.yaml`, `events/asyncapi.yaml`, `README.md`, `CHANGELOG.md`
 - [X] T024 Run `make test`, `make lint` and the scenarios of `specs/005-role-profiles/quickstart.md`
-- [ ] T025 On PostgreSQL, measure one permission check for a subject with 20 profiles of 10 roles (goal: p95 under 200 ms) and record it in `specs/005-role-profiles/quickstart.md`
+- [X] T025 On PostgreSQL, measure one permission check for a subject with 20 profiles of 10 roles (goal: p95 under 200 ms) and record it in `specs/005-role-profiles/quickstart.md`
 
 ---
 

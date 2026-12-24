@@ -13,7 +13,7 @@ from necsora_core.auth import get_principal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import COMPONENT, groups
+from .. import COMPONENT, inheritance
 from ..models import Group, User
 from .common import SessionDep, in_tenant, now
 
@@ -30,7 +30,7 @@ def _is_admin_member(session: Session, tenant: Tenant, principal: Principal) -> 
     )
     if user_id is None:
         return False
-    query = groups.valid_groups_of(tenant, user_id, now().date()).where(
+    query = inheritance.valid_groups_of(session, tenant, user_id, now().date()).where(
         Group.module == COMPONENT, Group.name_key == "admin"
     )
     return session.scalar(query) is not None

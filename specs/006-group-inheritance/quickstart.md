@@ -26,3 +26,19 @@ Create groups A, B, C and a user U with the operations of 001, then use
 
 Performance (PostgreSQL): 10,000 members at the bottom of a 10-level chain; measure the goals in
 [plan.md](plan.md#technical-context).
+
+
+## Measured (2026-12-24)
+
+PostgreSQL 17 in a local container, one client, 200 requests each, p95.
+10,000 members at the bottom of a 10-level chain (goal: 200 ms):
+
+| Request | p95 |
+|---|---|
+| first page of members of the top group (200 items) | 20.8 ms |
+| a middle page | 22.0 ms |
+| groups of a member | 8.2 ms |
+| permission check | 12.8 ms |
+
+Scenarios 1 to 10 passed on the same server. In 20 rounds of two concurrent requests creating
+opposite relations, one got 200 and the other 409 every time.
