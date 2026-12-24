@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "group.member-added data",
+  "type": "object",
+  "required": [
+    "groupId",
+    "memberId",
+    "memberType"
+  ],
+  "properties": {
+    "groupId": {
+      "type": "string",
+      "description": "ULID of the group"
+    },
+    "memberId": {
+      "type": "string",
+      "description": "ULID of the user or agent"
+    },
+    "memberType": {
+      "type": "string",
+      "enum": [
+        "user",
+        "agent"
+      ]
+    }
+  },
+  "additionalProperties": false
+}

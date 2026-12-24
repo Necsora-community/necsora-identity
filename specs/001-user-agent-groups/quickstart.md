@@ -22,3 +22,16 @@ Create a user and an agent, then use [the operations](contracts/api.md).
 
 Performance (PostgreSQL): a group of 10,000 members; measure the goals in
 [plan.md](plan.md#technical-context).
+
+## Measured (2026-12-23)
+
+PostgreSQL 17 in a local container, one client, 200 requests each, 10,000 users in one group, p95:
+
+| Request | p95 |
+|---|---|
+| first page of members (200 items) | 7.9 ms |
+| a middle page of members (200 items) | 7.5 ms |
+| groups of a member | 6.0 ms |
+
+Scenarios 1 to 8 passed on the same server, as did concurrent creation, addition, deactivation and
+deletion.

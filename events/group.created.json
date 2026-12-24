@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "group.created data",
+  "type": "object",
+  "required": [
+    "groupId",
+    "name",
+    "validFrom",
+    "validTo"
+  ],
+  "properties": {
+    "groupId": {
+      "type": "string",
+      "description": "ULID of the group"
+    },
+    "name": {
+      "type": "string"
+    },
+    "validFrom": {
+      "type": "string",
+      "format": "date"
+    },
+    "validTo": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    }
+  },
+  "additionalProperties": false
+}

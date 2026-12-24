@@ -13,6 +13,8 @@ def test_migrations_create_tables(client):
         "agent_clients",
         "outbox",
         "processed_events",
+        "groups",
+        "group_members",
         "alembic_version",
     } <= tables
 
@@ -22,4 +24,4 @@ def test_migrations_are_idempotent(client):
     run_migrations(engine)  # already applied at startup: must be a no-op
     with engine.connect() as connection:
         version = connection.execute(text("SELECT version_num FROM alembic_version")).scalar()
-    assert version == "0005"
+    assert version == "0006"

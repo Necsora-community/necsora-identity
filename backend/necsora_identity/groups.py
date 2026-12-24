@@ -1,0 +1,133 @@
+"""Group membership rules, without HTTP, shared by the group operations and by deactivation.
+
+Every function works inside the caller's transaction: nothing is committed here.
+"""
+
+from datetime import date
+
+from necsora_core import Conflict, NotFound, Tenant
+from necsora_core.events import EventBus
+from sqlalchemy import Select, delete, or_, select
+from sqlalchemy.orm import Session
+
+from . import COMPONENT
+from .api.common import in_tenant, now
+from .models import AgentClient, Group, GroupMember, User
+
+GROUP_CREATED = f"com.necsora.{COMPONENT}.group.created"
+GROUP_UPDATED = f"com.necsora.{COMPONENT}.group.updated"
+GROUP_DELETED = f"com.necsora.{COMPONENT}.group.deleted"
+MEMBER_ADDED = f"com.necsora.{COMPONENT}.group.member-added"
+MEMBER_REMOVED = f"com.necsora.{COMPONENT}.group.member-removed"
+
+
+def publish(
+    session: Session, bus: EventBus, tenant: Tenant, type_: str, group_id: str, data: dict
+) -> None:
+    bus.publish(
+        session,
+        type_,
+        {"groupId": group_id, **data},
+        subject=group_id,
+        customer_id=tenant.customer_id,
+        tenant_id=tenant.id,
+    )
+
+
+def _publish_member(
+    session: Session, bus: EventBus, tenant: Tenant, type_: str, membership: GroupMember
+) -> None:
+    data = {"memberId": membership.member_id, "memberType": membership.member_type}
+    publish(session, bus, tenant, type_, membership.group_id, data)
+
+
+def get_group(session: Session, tenant: Tenant, group_id: str, *, lock: bool = False) -> Group:
+    group = session.get(Group, group_id, with_for_update=lock or None)
+    if group is None or (group.customer_id, group.tenant_id) != tenant.key:
+        raise NotFound(f"Group {group_id} does not exist")
+    return group
+
+
+def find_member(
+    session: Session, tenant: Tenant, member_id: str, *, lock: bool = False
+) -> tuple[str, User | AgentClient]:
+    """The user or agent of the tenant with this id, and which of the two it is.
+
+    With ``lock`` its row stays locked until the transaction ends, so that it cannot be
+    deactivated or revoked while it is being added to a group."""
+    for member_type, model in (("user", User), ("agent", AgentClient)):
+        query = select(model).where(in_tenant(model, tenant), model.id == member_id)
+        if lock:
+            query = query.with_for_update().execution_options(populate_existing=True)
+        if found := session.scalar(query):
+            return member_type, found
+    raise NotFound(f"Member {member_id} does not exist")
+
+
+def add_member(
+    session: Session, bus: EventBus, tenant: Tenant, group: Group, member_id: str
+) -> GroupMember:
+    member_type, member = find_member(session, tenant, member_id, lock=True)
+    if member.status != "active":
+        raise Conflict("Only an active user or agent can be added to a group")
+    if existing := session.get(GroupMember, (group.id, member_id)):
+        return existing
+    membership = GroupMember(
+        group_id=group.id,
+        member_id=member_id,
+        member_type=member_type,
+        customer_id=tenant.customer_id,
+        tenant_id=tenant.id,
+        added_at=now(),
+    )
+    session.add(membership)
+    _publish_member(session, bus, tenant, MEMBER_ADDED, membership)
+    return membership
+
+
+def remove_member(
+    session: Session, bus: EventBus, tenant: Tenant, group: Group, member_id: str
+) -> None:
+    find_member(session, tenant, member_id)
+    membership = session.get(GroupMember, (group.id, member_id))
+    if membership is None:
+        return
+    # The row count tells whether this request is the one that removed it.
+    removed = session.execute(
+        delete(GroupMember).where(
+            GroupMember.group_id == group.id, GroupMember.member_id == member_id
+        )
+    ).rowcount
+    if removed:
+        _publish_member(session, bus, tenant, MEMBER_REMOVED, membership)
+
+
+def delete_group(session: Session, bus: EventBus, tenant: Tenant, group: Group) -> None:
+    """Delete a group and its memberships. Only the deletion of the group is published."""
+    session.execute(delete(GroupMember).where(GroupMember.group_id == group.id))
+    if session.execute(delete(Group).where(Group.id == group.id)).rowcount:
+        publish(session, bus, tenant, GROUP_DELETED, group.id, {})
+
+
+def remove_from_all_groups(session: Session, bus: EventBus, tenant: Tenant, member_id: str) -> None:
+    """For a deactivated user or a revoked agent."""
+    query = select(GroupMember).where(
+        in_tenant(GroupMember, tenant), GroupMember.member_id == member_id
+    )
+    for membership in list(session.scalars(query.order_by(GroupMember.group_id))):
+        session.delete(membership)
+        _publish_member(session, bus, tenant, MEMBER_REMOVED, membership)
+
+
+def valid_groups_of(tenant: Tenant, member_id: str, on: date) -> Select:
+    """The groups a member belongs to that are valid on ``on``: both ends included."""
+    return (
+        select(Group)
+        .join(GroupMember, GroupMember.group_id == Group.id)
+        .where(
+            in_tenant(GroupMember, tenant),
+            GroupMember.member_id == member_id,
+            Group.valid_from <= on,
+            or_(Group.valid_to.is_(None), Group.valid_to >= on),
+        )
+    )

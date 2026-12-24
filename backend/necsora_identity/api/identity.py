@@ -11,45 +11,37 @@ token to a person.
 """
 
 import logging
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, Request
-from necsora_core import (
-    Conflict,
-    NotFound,
-    Principal,
-    Tenant,
-    TenantDep,
-    new_ulid,
-    require_scopes,
-)
+from fastapi import APIRouter, Query
+from necsora_core import Conflict, NotFound, Tenant, TenantDep, new_ulid
 from necsora_core.events import EventBus
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
-from pydantic.alias_generators import to_camel
+from pydantic import Field, StringConstraints, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import COMPONENT
-from ..db import get_session
+from ..groups import remove_from_all_groups
 from ..models import AgentClient, User
+from .common import (
+    EVENT,
+    BusDep,
+    CamelModel,
+    CanAdmin,
+    CanRead,
+    Cursor,
+    Id,
+    Limit,
+    SessionDep,
+    in_tenant,
+    now,
+    paginate,
+)
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/tenants/{tenantId}")
 
-CanRead = Annotated[Principal, Depends(require_scopes(f"{COMPONENT}:read", customer=True))]
-CanAdmin = Annotated[Principal, Depends(require_scopes(f"{COMPONENT}:admin", customer=True))]
-SessionDep = Annotated[Session, Depends(get_session)]
-
-
-def get_bus(request: Request) -> EventBus:
-    return request.app.state.bus
-
-
-BusDep = Annotated[EventBus, Depends(get_bus)]
-
-EVENT = f"com.necsora.{COMPONENT}"
 USER_CREATED = f"{EVENT}.user.created"
 USER_DEACTIVATED = f"{EVENT}.user.deactivated"
 AGENT_CLIENT_REGISTERED = f"{EVENT}.agent-client.registered"
@@ -64,12 +56,6 @@ Email = Annotated[
     StringConstraints(to_lower=True, max_length=320, pattern=EMAIL_PATTERN),
 ]
 Role = Literal["owner", "admin", "member", "viewer"]
-Id = Annotated[str, Field(min_length=26, max_length=26)]
-
-
-class CamelModel(BaseModel):
-    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
-
 
 # ---- Users --------------------------------------------------------------------------------
 
@@ -146,45 +132,28 @@ class AgentClientPage(CamelModel):
 # ---- Helpers ------------------------------------------------------------------------------
 
 
-def _now() -> datetime:
-    return datetime.now(UTC)
-
-
-def _user(session: Session, tenant: Tenant, user_id: str) -> User:
-    user = session.get(User, user_id)
+def _user(session: Session, tenant: Tenant, user_id: str, *, lock: bool = False) -> User:
+    user = session.get(User, user_id, with_for_update=lock or None)
     if user is None or (user.customer_id, user.tenant_id) != tenant.key:
         raise NotFound(f"User {user_id} does not exist")
     return user
 
 
-def _client(session: Session, tenant: Tenant, client_id: str) -> AgentClient:
-    client = session.get(AgentClient, client_id)
+def _client(session: Session, tenant: Tenant, client_id: str, *, lock: bool = False) -> AgentClient:
+    client = session.get(AgentClient, client_id, with_for_update=lock or None)
     if client is None or (client.customer_id, client.tenant_id) != tenant.key:
         raise NotFound(f"Agent client {client_id} does not exist")
     return client
 
 
-def _page(session: Session, query, limit: int, cursor: str | None, column):
-    query = query.order_by(column)
-    if cursor:
-        query = query.where(column > cursor)
-    rows = list(session.scalars(query.limit(limit + 1)))
-    page, more = rows[:limit], len(rows) > limit
-    return page, (page[-1].id if more and page else None)
-
-
-def _in_tenant(model, tenant: Tenant):
-    return (model.customer_id == tenant.customer_id) & (model.tenant_id == tenant.id)
-
-
 def _require_unique(session: Session, tenant: Tenant, *, email=None, subject=None, skip=None):
     if email is not None:
-        found = session.scalar(select(User.id).where(_in_tenant(User, tenant), User.email == email))
+        found = session.scalar(select(User.id).where(in_tenant(User, tenant), User.email == email))
         if found and found != skip:
             raise Conflict(f"Email '{email}' is already used in this tenant")
     if subject is not None:
         found = session.scalar(
-            select(User.id).where(_in_tenant(User, tenant), User.external_subject == subject)
+            select(User.id).where(in_tenant(User, tenant), User.external_subject == subject)
         )
         if found and found != skip:
             raise Conflict("That external subject is already used in this tenant")
@@ -194,7 +163,7 @@ def _other_active_owner(session: Session, tenant: Tenant, user_id: str) -> bool:
     return (
         session.scalar(
             select(User.id).where(
-                _in_tenant(User, tenant),
+                in_tenant(User, tenant),
                 User.role == "owner",
                 User.status == "active",
                 User.id != user_id,
@@ -202,10 +171,6 @@ def _other_active_owner(session: Session, tenant: Tenant, user_id: str) -> bool:
         )
         is not None
     )
-
-
-Limit = Annotated[int, Query(ge=1, le=200)]
-Cursor = Annotated[str | None, Query(max_length=26)]
 
 
 # ---- Users --------------------------------------------------------------------------------
@@ -234,7 +199,7 @@ def create_user(
         external_subject=body.external_subject,
         role=body.role,
         status="active",
-        created_at=_now(),
+        created_at=now(),
     )
     session.add(user)
     bus.publish(
@@ -281,7 +246,7 @@ def list_users(
     cursor: Cursor = None,
 ) -> UserPage:
     """Requires scope `necsora-identity:read`. Filters combine with AND."""
-    query = select(User).where(_in_tenant(User, tenant))
+    query = select(User).where(in_tenant(User, tenant))
     if email:
         query = query.where(User.email == email.lower())
     if external_subject:
@@ -290,7 +255,7 @@ def list_users(
         query = query.where(User.role == role)
     if status:
         query = query.where(User.status == status)
-    rows, next_cursor = _page(session, query, limit, cursor, User.id)
+    rows, next_cursor = paginate(session, query, limit, cursor, User.id)
     return UserPage(items=[UserOut.model_validate(r) for r in rows], next_cursor=next_cursor)
 
 
@@ -343,22 +308,24 @@ def deactivate_user(
 ) -> User:
     """Requires scope `necsora-identity:admin`. Also revokes the agents the person owns in
     this tenant, so nothing keeps acting for someone who is no longer there. The last active
-    owner cannot be deactivated. Safe to repeat."""
-    user = _user(session, tenant, user_id)
+    owner cannot be deactivated. The person and their agents leave every group. Safe to
+    repeat."""
+    user = _user(session, tenant, user_id, lock=True)
     if user.status == "deactivated":
         return user
     if user.role == "owner" and not _other_active_owner(session, tenant, user.id):
         raise Conflict("A tenant that has an owner must keep at least one")
-    now = _now()
-    user.status, user.deactivated_at = "deactivated", now
+    at = now()
+    user.status, user.deactivated_at = "deactivated", at
     for client in session.scalars(
         select(AgentClient).where(
-            _in_tenant(AgentClient, tenant),
+            in_tenant(AgentClient, tenant),
             AgentClient.owner_user_id == user.id,
             AgentClient.status == "active",
         )
     ):
-        _revoke(session, bus, tenant, client, now, reason="owner-deactivated")
+        _revoke(session, bus, tenant, client, at, reason="owner-deactivated")
+    remove_from_all_groups(session, bus, tenant, user.id)
     bus.publish(
         session,
         USER_DEACTIVATED,
@@ -393,6 +360,7 @@ def _revoke(
         customer_id=tenant.customer_id,
         tenant_id=tenant.id,
     )
+    remove_from_all_groups(session, bus, tenant, client.id)
 
 
 @router.post(
@@ -417,7 +385,7 @@ def register_agent_client(
     if owner.status != "active":
         raise Conflict("The owner must be an active user of the tenant")
     if session.scalar(
-        select(AgentClient.id).where(_in_tenant(AgentClient, tenant), AgentClient.name == body.name)
+        select(AgentClient.id).where(in_tenant(AgentClient, tenant), AgentClient.name == body.name)
     ):
         raise Conflict(f"The tenant already has an agent named '{body.name}'")
     client = AgentClient(
@@ -429,7 +397,7 @@ def register_agent_client(
         description=body.description,
         scopes=body.scopes,
         status="active",
-        created_at=_now(),
+        created_at=now(),
     )
     session.add(client)
     bus.publish(
@@ -467,12 +435,12 @@ def list_agent_clients(
     cursor: Cursor = None,
 ) -> AgentClientPage:
     """Requires scope `necsora-identity:read`. Filters combine with AND."""
-    query = select(AgentClient).where(_in_tenant(AgentClient, tenant))
+    query = select(AgentClient).where(in_tenant(AgentClient, tenant))
     if owner_user_id:
         query = query.where(AgentClient.owner_user_id == owner_user_id)
     if status:
         query = query.where(AgentClient.status == status)
-    rows, next_cursor = _page(session, query, limit, cursor, AgentClient.id)
+    rows, next_cursor = paginate(session, query, limit, cursor, AgentClient.id)
     return AgentClientPage(
         items=[AgentClientOut.model_validate(r) for r in rows], next_cursor=next_cursor
     )
@@ -505,9 +473,9 @@ def revoke_agent_client(
     session: SessionDep,
     bus: BusDep,
 ) -> AgentClient:
-    """Requires scope `necsora-identity:admin`. Safe to repeat."""
-    client = _client(session, tenant, agent_client_id)
+    """Requires scope `necsora-identity:admin`. The agent leaves every group. Safe to repeat."""
+    client = _client(session, tenant, agent_client_id, lock=True)
     if client.status == "active":
-        _revoke(session, bus, tenant, client, _now(), reason="revoked")
+        _revoke(session, bus, tenant, client, now(), reason="revoked")
         session.commit()
     return client

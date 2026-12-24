@@ -24,6 +24,28 @@ def test_uninstall_reinstall_and_purge(client, auth):
     assert len(users(other).json()["items"]) == 1  # only that tenant
 
 
+def test_purge_deletes_groups_and_memberships(client, auth):
+    headers = auth(auth.READ, auth.ADMIN)
+    made = {}
+    for tenant in (BASE, "/v1/tenants/other"):
+        user = client.post(
+            f"{tenant}/users",
+            json={"email": "a@example.test", "displayName": "Ada"},
+            headers=headers,
+        ).json()["id"]
+        group = client.post(f"{tenant}/groups", json={"name": "Sales"}, headers=headers).json()
+        client.put(f"{tenant}/groups/{group['id']}/members/{user}", headers=headers)
+        made[tenant] = group["id"]
+
+    assert client.delete(f"{BASE}/installation?purge=true", headers=headers).status_code == 204
+    client.put(f"{BASE}/installation", json={}, headers=headers)
+
+    assert client.get(f"{BASE}/groups", headers=headers).json()["items"] == []
+    other = "/v1/tenants/other"
+    members = client.get(f"{other}/groups/{made[other]}/members", headers=headers).json()
+    assert len(members["items"]) == 1
+
+
 def test_installing_needs_the_admin_scope(client, auth):
     response = client.delete(f"{BASE}/installation", headers=auth(auth.READ))
     assert response.status_code == 403

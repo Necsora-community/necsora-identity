@@ -50,6 +50,9 @@ def test_tools_match_api_operations(server, auth):
         "createUser", "listUsers", "getUser", "updateUser", "deactivateUser",
         "registerAgentClient", "listAgentClients", "getAgentClient", "revokeAgentClient",
         "getUsage", "listCalls",
+        "createGroup", "listGroups", "getGroup",
+        "addGroupMember", "removeGroupMember", "listGroupMembers", "listMemberGroups",
+        "updateGroup", "deleteGroup",
         "getInstallation", "installModule", "uninstallModule",
     }  # fmt: skip
     assert tools["listUsers"].annotations.read_only_hint is True

@@ -1,8 +1,17 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from necsora_core import ModuleTables, UsageTables
 from necsora_core.events import EventTables
-from sqlalchemy import JSON, DateTime, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
@@ -42,6 +51,7 @@ module_tables = ModuleTables(Base.metadata)
 ROLES = ("owner", "admin", "member", "viewer")
 USER_STATUSES = ("active", "deactivated")
 CLIENT_STATUSES = ("active", "revoked")
+MEMBER_TYPES = ("user", "agent")
 
 # Every row belongs to an application tenant of a customer: the customer comes from the token
 # (the `tid` claim), the tenant from the path. They are always used together.
@@ -94,3 +104,38 @@ class AgentClient(Base):
     status: Mapped[str] = mapped_column(String(12), default="active")  # CLIENT_STATUSES
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
     revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+
+
+class Group(Base):
+    """A set of users and agents of a tenant, valid from a day to an optional last day."""
+
+    __tablename__ = "groups"
+    __table_args__ = (
+        UniqueConstraint("customer_id", "tenant_id", "name_key", name="uq_group_name"),
+        Index("ix_groups_tenant", "customer_id", "tenant_id", "id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(26), primary_key=True)
+    customer_id: Mapped[str] = mapped_column(String(64))
+    tenant_id: Mapped[str] = mapped_column(String(64))
+    name: Mapped[str] = mapped_column(String(100))
+    name_key: Mapped[str] = mapped_column(String(300))  # name, case-folded
+    valid_from: Mapped[date] = mapped_column(Date)
+    valid_to: Mapped[date | None] = mapped_column(Date)  # included
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
+class GroupMember(Base):
+    """A user or an agent in a group."""
+
+    __tablename__ = "group_members"
+    __table_args__ = (
+        Index("ix_group_members_member", "customer_id", "tenant_id", "member_id", "group_id"),
+    )
+
+    group_id: Mapped[str] = mapped_column(ForeignKey("groups.id"), primary_key=True)
+    member_id: Mapped[str] = mapped_column(String(26), primary_key=True)
+    member_type: Mapped[str] = mapped_column(String(5))  # MEMBER_TYPES
+    customer_id: Mapped[str] = mapped_column(String(64))
+    tenant_id: Mapped[str] = mapped_column(String(64))
+    added_at: Mapped[datetime] = mapped_column(UTCDateTime())
