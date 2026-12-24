@@ -14,7 +14,7 @@ from pydantic import Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from .. import groups
+from .. import groups, permissions
 from ..models import Group, GroupMember
 from .common import (
     BusDep,
@@ -44,16 +44,10 @@ class GroupCreate(CamelModel):
 
 
 class GroupUpdate(CamelModel):
-    name: Name | None = None
-    valid_from: date | None = None
+    # Without "| None": these may be left out, but not set to null.
+    name: Name = None
+    valid_from: date = None
     valid_to: date | None = Field(default=None, description="`null` removes the end")
-
-    @field_validator("name", "valid_from", mode="before")
-    @classmethod
-    def _not_null(cls, value: object) -> object:
-        if value is None:
-            raise ValueError("cannot be null")
-        return value
 
 
 class GroupOut(CamelModel):
@@ -223,6 +217,7 @@ def delete_group(
     """Requires scope `necsora-identity:admin`. Its members stay in the tenant."""
     group = groups.get_group(session, tenant, group_id, lock=True)
     groups.check_not_predefined(group)
+    permissions.unassign_all(session, bus, tenant, group.id)
     groups.delete_group(session, bus, tenant, group)
     session.commit()
     logger.info("Group deleted", extra={"groupId": group_id})

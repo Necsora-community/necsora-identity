@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] - 2026-12-24
+
+### Breaking
+- The fixed user roles (`owner`, `admin`, `member`, `viewer`) are removed (migration `0009`): `role` leaves the user bodies, the `listUsers` filter and `user.created`, and a tenant no longer has to keep an active owner. Existing values are **dropped, not converted**, and cannot be recovered. A client that still sends `role` is ignored.
+
+### Added
+- Roles and permissions (migration `0008`): roles and their assignments to users, agents and groups, the permissions modules declare, `checkPermission` and `listSubjectPermissions`
+- Events `role.created`, `role.updated`, `role.deleted`, `role.assigned`, `role.unassigned`
+
 ## [0.6.0] - 2026-12-24
 
 ### Added

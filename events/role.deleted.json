@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "role.deleted data",
+  "type": "object",
+  "required": [
+    "roleId"
+  ],
+  "properties": {
+    "roleId": {
+      "type": "string",
+      "description": "ULID of the role"
+    }
+  },
+  "additionalProperties": false
+}

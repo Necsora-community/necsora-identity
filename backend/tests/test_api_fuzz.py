@@ -9,9 +9,9 @@ import schemathesis
 from hypothesis import HealthCheck, settings
 
 CONTRACT = Path(__file__).parent.parent.parent / "api" / "openapi.yaml"
-# A group cannot end before it starts: a rule between two fields that OpenAPI cannot express, so
-# a request that is valid for the schema can rightly be answered 422.
-CHECKS_DATES = {"createGroup", "updateGroup"}
+# Rules that OpenAPI cannot express, so that a request valid for the schema can rightly be
+# answered 422: a group cannot end before it starts, and roles name only declared permissions.
+CHECKS_RULES = {"createGroup", "updateGroup", "createRole", "updateRole", "setUpModulePermissions"}
 
 
 @pytest.fixture
@@ -32,7 +32,7 @@ def test_api_conforms_to_contract(case, auth):
     # Every request carries a valid token, so Schemathesis' "invalid request must be
     # rejected" check would misfire on cases it generated without one.
     excluded = [schemathesis.checks.negative_data_rejection]
-    if case.operation.definition.raw.get("operationId") in CHECKS_DATES:
+    if case.operation.definition.raw.get("operationId") in CHECKS_RULES:
         excluded.append(schemathesis.specs.openapi.checks.positive_data_acceptance)
     headers = auth(auth.READ, auth.ADMIN, auth.SETUP)
     case.call_and_validate(headers=headers, excluded_checks=excluded)

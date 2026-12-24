@@ -65,20 +65,21 @@ def _publish(session: Session, bus: EventBus, tenant: Tenant, type_: str, group:
 
 def _withdraw(session: Session, bus: EventBus, tenant: Tenant, group: Group) -> None:
     """Make a predefined group ordinary: it keeps its members and takes the module in its name."""
-    name = _free_name(session, tenant, group.name, group.module)
+    name = free_name(session, tenant, Group, group.name, group.module)
     group.module, group.name, group.name_key = "", name, name.casefold()
     session.flush()
     _publish(session, bus, tenant, groups.GROUP_UPDATED, group)
 
 
-def _free_name(session: Session, tenant: Tenant, name: str, module: str) -> str:
-    """``name (module)``, shortened to fit, numbered if an ordinary group already has it."""
+def free_name(session: Session, tenant: Tenant, model, name: str, module: str) -> str:
+    """``name (module)``, shortened to fit, numbered if an ordinary group or role (``model``)
+    already has it."""
     number = 1
     while True:
         suffix = f" ({module})" + (f" {number}" if number > 1 else "")
         candidate = name[: NAME_LENGTH - len(suffix)].rstrip() + suffix
-        taken = select(Group.id).where(
-            in_tenant(Group, tenant), Group.module == "", Group.name_key == candidate.casefold()
+        taken = select(model.id).where(
+            in_tenant(model, tenant), model.module == "", model.name_key == candidate.casefold()
         )
         if session.scalar(taken) is None:
             return candidate

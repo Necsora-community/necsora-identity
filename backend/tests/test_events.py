@@ -196,3 +196,47 @@ def test_predefined_groups_publish_events(client, auth):
     for name, event in (("group.created", created), ("group.updated", updated)):
         schema = json.loads((EVENTS_DIR / f"{name}.json").read_text(encoding="utf-8"))
         jsonschema.validate(event["data"], schema)
+
+
+def test_role_changes_publish_events(client, auth):
+    headers = auth(auth.READ, auth.ADMIN)
+    base = "/v1/tenants/fit-point"
+    user = client.post(
+        f"{base}/users", json={"email": "a@example.test", "displayName": "Ada"}, headers=headers
+    ).json()["id"]
+    role = client.post(f"{base}/roles", json={"name": "Clerk"}, headers=headers).json()["id"]
+    path = f"{base}/roles/{role}"
+    client.patch(path, json={"name": "Clerk"}, headers=headers)  # nothing changes
+    client.patch(path, json={"name": "Auditor"}, headers=headers)
+    client.put(f"{path}/assignments/{user}", headers=headers)
+    client.put(f"{path}/assignments/{user}", headers=headers)
+    client.delete(f"{path}/assignments/{user}", headers=headers)
+    client.delete(f"{path}/assignments/{user}", headers=headers)
+    group = client.post(f"{base}/groups", json={"name": "Sales"}, headers=headers).json()["id"]
+    client.put(f"{path}/assignments/{group}", headers=headers)
+    client.delete(f"{base}/groups/{group}", headers=headers)
+    client.put(f"{path}/assignments/{user}", headers=headers)
+    client.post(f"{base}/users/{user}/deactivation", headers=headers)
+    client.delete(path, headers=headers)
+
+    def events():
+        return [e for e in published_events(client) if ".role." in e["type"]]
+
+    assert wait_until(lambda: len(events()) == 9)
+    time.sleep(0.2)
+    names = [e["type"].split(".", 3)[3] for e in events()]
+    assert names == [
+        "role.created",
+        "role.updated",
+        "role.assigned",
+        "role.unassigned",
+        "role.assigned",
+        "role.unassigned",
+        "role.assigned",
+        "role.unassigned",
+        "role.deleted",
+    ]
+    for name, event in zip(names, events(), strict=True):
+        assert event["subject"] == role
+        schema = json.loads((EVENTS_DIR / f"{name}.json").read_text(encoding="utf-8"))
+        jsonschema.validate(event["data"], schema)

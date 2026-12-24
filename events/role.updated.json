@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "role.updated data",
+  "type": "object",
+  "required": [
+    "roleId",
+    "name",
+    "module",
+    "permissions"
+  ],
+  "properties": {
+    "roleId": {
+      "type": "string",
+      "description": "ULID of the role"
+    },
+    "name": {
+      "type": "string"
+    },
+    "module": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "permissions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "module",
+          "kind",
+          "name"
+        ],
+        "properties": {
+          "module": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "function",
+              "data"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

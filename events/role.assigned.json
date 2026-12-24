@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "role.assigned data",
+  "type": "object",
+  "required": [
+    "roleId",
+    "subjectId",
+    "subjectType"
+  ],
+  "properties": {
+    "roleId": {
+      "type": "string",
+      "description": "ULID of the role"
+    },
+    "subjectId": {
+      "type": "string",
+      "description": "ULID of the user, agent or group"
+    },
+    "subjectType": {
+      "type": "string",
+      "enum": [
+        "user",
+        "agent",
+        "group"
+      ]
+    }
+  },
+  "additionalProperties": false
+}

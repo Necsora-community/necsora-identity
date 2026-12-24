@@ -2,7 +2,7 @@
 
 Users, roles and agent clients per tenant, linked to an external identity provider
 
-> Status: `experimental` (v0.6). A [Necsora](https://necsora.com) component, generated from [component-template](https://github.com/Necsora-community/component-template).
+> Status: `experimental` (v0.7). A [Necsora](https://necsora.com) component, generated from [component-template](https://github.com/Necsora-community/component-template).
 
 ## Quickstart
 
@@ -25,12 +25,13 @@ make dev        # SQLite file, auth disabled, auto-reload
 
 ## What it does
 
-The directory of the people and agents of an application: **users**, the **role** each has (`owner`, `admin`, `member`, `viewer`) and the **agent clients** that act for them. An agent client has an accountable owner (an active user) and a fixed list of scopes it can never exceed.
+The directory of the people and agents of an application, and what each may do: **users**, the **agent clients** that act for them, **groups** and **roles**. An agent client has an accountable owner (an active user) and a fixed list of scopes it can never exceed.
 
 Everything lives in an **application tenant**, which the calling application chooses and passes in the path (`/v1/tenants/fit-point/users`). A tenant needs no setup: it exists as soon as something is stored under it. Data is keyed by the customer tenant of the token (`tid`, which the caller cannot choose) **and** the tenant of the path, so the same `fit-point` under two customers is two unrelated tenants. This component does not sign anyone in and does not issue tokens.
 
 - Emails are lower-cased and unique **within a tenant**, and so are external subjects; the same person can exist in several tenants.
-- A tenant that has an owner keeps at least one active owner.
+- A **role** is a set of permissions, assigned to users, agents and groups. A **permission** is to run a function, or to see a type of data, that a module declared in the tenant. Someone has the permissions of their own roles and of the roles of their groups valid today; `checkPermission` answers for one, `listSubjectPermissions` says where each comes from. Without a role granting it, a permission is denied. An agent also needs, among its scopes, the one the module declared for the permission. Nothing is cached: a change applies from the next check. This component answers; enforcing the answer is up to whoever runs the function.
+- A **predefined role** is one a module creates. Administrators assign it but cannot change or delete it; withdrawn, it becomes an ordinary role called `<name> (<module>)`.
 - A **group** is a set of users and agents of a tenant. Its name is unique there, ignoring case. It is valid from a day (by default the day it is created) to an optional last day, both UTC: outside them it keeps its members, but is not among their groups. Groups grant no permissions.
 - Deactivating a person or revoking an agent removes them from every group.
 - A **predefined group** is one a module creates when it is set up in a tenant. Its members are managed like any other; it cannot be renamed, dated or deleted until the module withdraws it, and then it becomes an ordinary group called `<name> (<module>)`.
@@ -44,7 +45,7 @@ The contract is [`api/openapi.yaml`](api/openapi.yaml) and is the source of trut
 | Operation | Method and path | Scope |
 |---|---|---|
 | `createUser` | `POST /v1/tenants/{tenantId}/users` | admin |
-| `listUsers` | `GET /v1/tenants/{tenantId}/users?email=&externalSubject=&role=&status=` | read |
+| `listUsers` | `GET /v1/tenants/{tenantId}/users?email=&externalSubject=&status=` | read |
 | `getUser` | `GET /v1/tenants/{tenantId}/users/{userId}` | read |
 | `updateUser` | `PATCH /v1/tenants/{tenantId}/users/{userId}` | admin |
 | `deactivateUser` | `POST /v1/tenants/{tenantId}/users/{userId}/deactivation` | admin |
@@ -59,6 +60,15 @@ The contract is [`api/openapi.yaml`](api/openapi.yaml) and is the source of trut
 | `addGroupMember`, `removeGroupMember` | `PUT`, `DELETE /v1/tenants/{tenantId}/groups/{groupId}/members/{memberId}` | admin |
 | `listGroupMembers` | `GET /v1/tenants/{tenantId}/groups/{groupId}/members` | read |
 | `listMemberGroups` | `GET /v1/tenants/{tenantId}/members/{memberId}/groups` | read |
+| `createRole` | `POST /v1/tenants/{tenantId}/roles` | admin |
+| `listRoles`, `getRole` | `GET /v1/tenants/{tenantId}/roles[/{roleId}]` (`?name=&module=` on the list) | read |
+| `updateRole`, `deleteRole` | `PATCH`, `DELETE /v1/tenants/{tenantId}/roles/{roleId}` | admin |
+| `assignRole`, `unassignRole` | `PUT`, `DELETE /v1/tenants/{tenantId}/roles/{roleId}/assignments/{subjectId}` | admin |
+| `listRoleAssignments` | `GET /v1/tenants/{tenantId}/roles/{roleId}/assignments` | read |
+| `listDeclaredPermissions` | `GET /v1/tenants/{tenantId}/permissions?module=` | read |
+| `checkPermission` | `GET /v1/tenants/{tenantId}/subjects/{subjectId}/permission-check?module=&kind=&name=` | read |
+| `listSubjectPermissions` | `GET /v1/tenants/{tenantId}/subjects/{subjectId}/permissions` | read |
+| `setUpModulePermissions`, `removeModulePermissions` | `PUT`, `DELETE /v1/tenants/{tenantId}/modules/{module}/permissions` | setup |
 | `setUpModuleGroups`, `removeModuleGroups` | `PUT`, `DELETE /v1/tenants/{tenantId}/modules/{module}/groups` | setup |
 
 Lists use cursor pagination (`limit`, `cursor`, `nextCursor`). Errors follow Problem Details (RFC 9457).
@@ -68,8 +78,8 @@ Lists use cursor pagination (`limit`, `cursor`, `nextCursor`). Errors follow Pro
 A module of an application that needs identity:
 
 1. declares `requires={"necsora-identity": "^0.6"}` (also `requires.components` in its manifest);
-2. in `on_install`, which also runs on upgrade and reinstall, calls `setUpModuleGroups` with the full list of its groups in that tenant; a failure aborts its installation;
-3. in `on_uninstall` and `on_purge`, calls `removeModuleGroups`.
+2. in `on_install`, which also runs on upgrade and reinstall, calls `setUpModuleGroups` with the full list of its groups in that tenant, and `setUpModulePermissions` with its functions, types of data (each with the scope an agent needs) and predefined roles; a failure aborts its installation;
+3. in `on_uninstall` and `on_purge`, calls `removeModuleGroups` and `removeModulePermissions`.
 
 These calls need the scope `necsora-identity:setup`: give it to module tokens only, never to tenant administrators. The application installs modules in dependency order and uninstalls them in reverse.
 
@@ -88,6 +98,11 @@ Published as CloudEvents through a transactional outbox (an event exists if and 
 | `com.necsora.necsora-identity.group.deleted` | [`events/group.deleted.json`](events/group.deleted.json) |
 | `com.necsora.necsora-identity.group.member-added` | [`events/group.member-added.json`](events/group.member-added.json) |
 | `com.necsora.necsora-identity.group.member-removed` | [`events/group.member-removed.json`](events/group.member-removed.json) |
+| `com.necsora.necsora-identity.role.created` | [`events/role.created.json`](events/role.created.json) |
+| `com.necsora.necsora-identity.role.updated` | [`events/role.updated.json`](events/role.updated.json) |
+| `com.necsora.necsora-identity.role.deleted` | [`events/role.deleted.json`](events/role.deleted.json) |
+| `com.necsora.necsora-identity.role.assigned` | [`events/role.assigned.json`](events/role.assigned.json) |
+| `com.necsora.necsora-identity.role.unassigned` | [`events/role.unassigned.json`](events/role.unassigned.json) |
 
 Every event carries `customerid` and `tenantid`. Full description in [`events/asyncapi.yaml`](events/asyncapi.yaml). To consume events from other components, add handlers in `backend/necsora_identity/handlers.py`: each runs at most once per event, in a transaction.
 
@@ -150,7 +165,7 @@ It installs [Spec Kit](https://github.com/github/spec-kit) and the [TDD extensio
 ```yaml
 components:
   - name: necsora-identity
-    version: ^0.6
+    version: ^0.7
 ```
 
 ## Keeping up with the template

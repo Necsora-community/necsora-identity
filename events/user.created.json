@@ -5,8 +5,7 @@
   "required": [
     "userId",
     "email",
-    "displayName",
-    "role"
+    "displayName"
   ],
   "properties": {
     "userId": {
@@ -18,15 +17,6 @@
     },
     "displayName": {
       "type": "string"
-    },
-    "role": {
-      "type": "string",
-      "enum": [
-        "owner",
-        "admin",
-        "member",
-        "viewer"
-      ]
     }
   },
   "additionalProperties": false
