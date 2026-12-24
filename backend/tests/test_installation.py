@@ -60,3 +60,21 @@ def test_purge_deletes_predefined_groups(client, auth):
     assert client.get(f"{BASE}/groups", headers=headers).json()["items"] == []
     again = client.put(path, json={"groups": ["Editors"]}, headers=headers).json()["items"][0]
     assert again["id"] != first["id"]
+
+
+def test_purge_deletes_roles_and_declarations_of_that_tenant_only(client, auth):
+    headers = auth(auth.READ, auth.ADMIN, auth.SETUP)
+    body = {"functions": [{"name": "run", "scope": "billing:write"}], "data": [], "roles": []}
+    other = "/v1/tenants/other"
+    for tenant in (BASE, other):
+        client.put(f"{tenant}/modules/billing/permissions", json=body, headers=headers)
+        role = client.post(f"{tenant}/roles", json={"name": "r"}, headers=headers).json()["id"]
+        group = client.post(f"{tenant}/groups", json={"name": "g"}, headers=headers).json()["id"]
+        client.put(f"{tenant}/roles/{role}/assignments/{group}", headers=headers)
+
+    client.delete(f"{BASE}/installation?purge=true", headers=headers)
+    client.put(f"{BASE}/installation", json={}, headers=headers)
+
+    for path in ("roles", "permissions"):
+        assert client.get(f"{BASE}/{path}", headers=headers).json()["items"] == []
+        assert len(client.get(f"{other}/{path}", headers=headers).json()["items"]) == 1

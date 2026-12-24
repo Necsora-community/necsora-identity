@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: necsora-identity
-  version: 0.6.0
+  version: 0.7.0
   description: Organizations, users, roles and agent clients of a Necsora installation, linked to an external identity
     provider
   license:
@@ -13,13 +13,15 @@ security:
 - bearer: []
 tags:
 - name: users
-  description: People of a tenant and their role, linked to the identity provider by their subject
+  description: People of a tenant, linked to the identity provider by their subject
 - name: agent-clients
   description: Agents that act in a tenant on behalf of a person
 - name: groups
   description: Sets of users and agents of a tenant
 - name: modules
   description: What modules declare in a tenant when they are set up
+- name: roles
+  description: Permissions, and the roles that grant them to users, agents and groups
 - name: installation
   description: Installing and uninstalling the module in an application tenant
 - name: usage
@@ -34,6 +36,8 @@ paths:
 
         the tenant; the same person can exist in several tenants.'
       operationId: createUser
+      security:
+      - HTTPBearer: []
       parameters:
       - name: tenantId
         in: path
@@ -42,7 +46,6 @@ paths:
           type: string
           pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
           description: Application tenant, chosen by the calling application
-          title: Tenantid
         description: Application tenant, chosen by the calling application
       requestBody:
         required: true
@@ -75,6 +78,8 @@ paths:
       summary: List or find the users of a tenant
       description: Requires scope `necsora-identity:read`. Filters combine with AND.
       operationId: listUsers
+      security:
+      - HTTPBearer: []
       parameters:
       - name: tenantId
         in: path
@@ -83,7 +88,6 @@ paths:
           type: string
           pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
           description: Application tenant, chosen by the calling application
-          title: Tenantid
         description: Application tenant, chosen by the calling application
       - name: email
         in: query
@@ -93,7 +97,6 @@ paths:
           - type: string
             maxLength: 320
           - type: 'null'
-          title: Email
       - name: externalSubject
         in: query
         required: false
@@ -103,21 +106,7 @@ paths:
             maxLength: 200
           - type: 'null'
           description: Find the person behind an identity-provider `sub`
-          title: Externalsubject
         description: Find the person behind an identity-provider `sub`
-      - name: role
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - enum:
-            - owner
-            - admin
-            - member
-            - viewer
-            type: string
-          - type: 'null'
-          title: Role
       - name: status
         in: query
         required: false
@@ -128,7 +117,6 @@ paths:
             - deactivated
             type: string
           - type: 'null'
-          title: Status
       - name: limit
         in: query
         required: false
@@ -137,7 +125,6 @@ paths:
           maximum: 200
           minimum: 1
           default: 50
-          title: Limit
       - name: cursor
         in: query
         required: false
@@ -146,7 +133,6 @@ paths:
           - type: string
             maxLength: 26
           - type: 'null'
-          title: Cursor
       responses:
         '200':
           description: Successful Response
@@ -168,6 +154,8 @@ paths:
       - users
       summary: Get a user
       operationId: getUser
+      security:
+      - HTTPBearer: []
       parameters:
       - name: user_id
         in: path
@@ -176,7 +164,6 @@ paths:
           type: string
           minLength: 26
           maxLength: 26
-          title: User Id
       - name: tenantId
         in: path
         required: true
@@ -184,7 +171,6 @@ paths:
           type: string
           pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
           description: Application tenant, chosen by the calling application
-          title: Tenantid
         description: Application tenant, chosen by the calling application
       responses:
         '200':
@@ -204,9 +190,11 @@ paths:
     patch:
       tags:
       - users
-      summary: Update a user's name, role or external subject
-      description: Requires scope `necsora-identity:admin`. The last active owner cannot be demoted.
+      summary: Update a user's name or external subject
+      description: Requires scope `necsora-identity:admin`.
       operationId: updateUser
+      security:
+      - HTTPBearer: []
       parameters:
       - name: user_id
         in: path
@@ -215,7 +203,6 @@ paths:
           type: string
           minLength: 26
           maxLength: 26
-          title: User Id
       - name: tenantId
         in: path
         required: true
@@ -223,7 +210,6 @@ paths:
           type: string
           pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
           description: Application tenant, chosen by the calling application
-          title: Tenantid
         description: Application tenant, chosen by the calling application
       requestBody:
         required: true
@@ -257,10 +243,12 @@ paths:
       summary: Deactivate a user
       description: 'Requires scope `necsora-identity:admin`. Also revokes the agents the person owns in
 
-        this tenant, so nothing keeps acting for someone who is no longer there. The last active
+        this tenant, so nothing keeps acting for someone who is no longer there. The person and
 
-        owner cannot be deactivated. Safe to repeat.'
+        their agents leave every group and lose every role. Safe to repeat.'
       operationId: deactivateUser
+      security:
+      - HTTPBearer: []
       parameters:
       - name: user_id
         in: path
@@ -269,7 +257,6 @@ paths:
           type: string
           minLength: 26
           maxLength: 26
-          title: User Id
       - name: tenantId
         in: path
         required: true
@@ -277,7 +264,6 @@ paths:
           type: string
           pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
           description: Application tenant, chosen by the calling application
-          title: Tenantid
         description: Application tenant, chosen by the calling application
       responses:
         '200':
@@ -455,8 +441,12 @@ paths:
       tags:
       - agent-clients
       summary: Revoke an agent
-      description: Requires scope `necsora-identity:admin`. Safe to repeat.
+      description: 'Requires scope `necsora-identity:admin`. The agent leaves every group and loses every
+
+        role. Safe to repeat.'
       operationId: revokeAgentClient
+      security:
+      - HTTPBearer: []
       parameters:
       - name: agent_client_id
         in: path
@@ -465,7 +455,6 @@ paths:
           type: string
           minLength: 26
           maxLength: 26
-          title: Agent Client Id
       - name: tenantId
         in: path
         required: true
@@ -473,7 +462,6 @@ paths:
           type: string
           pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
           description: Application tenant, chosen by the calling application
-          title: Tenantid
         description: Application tenant, chosen by the calling application
       responses:
         '200':
@@ -809,6 +797,8 @@ paths:
       summary: Delete a group
       description: Requires scope `necsora-identity:admin`. Its members stay in the tenant.
       operationId: deleteGroup
+      security:
+      - HTTPBearer: []
       parameters:
       - name: group_id
         in: path
@@ -824,7 +814,6 @@ paths:
           type: string
           pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
           description: Application tenant, chosen by the calling application
-          title: Tenantid
         description: Application tenant, chosen by the calling application
       responses:
         '204':
@@ -1132,6 +1121,658 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/roles:
+    post:
+      tags:
+      - roles
+      summary: Create a role
+      description: 'Requires scope `necsora-identity:admin`. Names are unique among the tenant''s own roles,
+
+        ignoring case. Only declared permissions can be named.'
+      operationId: createRole
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleOut'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    get:
+      tags:
+      - roles
+      summary: List the roles of a tenant
+      description: Requires scope `necsora-identity:read`. Filters combine with AND.
+      operationId: listRoles
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      - name: name
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+      - name: module
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 26
+          - type: 'null'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RolePage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/roles/{role_id}:
+    get:
+      tags:
+      - roles
+      summary: Get a role
+      description: Requires scope `necsora-identity:read`.
+      operationId: getRole
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: role_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    patch:
+      tags:
+      - roles
+      summary: Rename a role or change its permissions
+      description: 'Requires scope `necsora-identity:admin`. Only the fields sent change; `permissions`
+
+        replaces the whole list.'
+      operationId: updateRole
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: role_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleOut'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags:
+      - roles
+      summary: Delete a role
+      description: Requires scope `necsora-identity:admin`. Its assignments are dropped with it.
+      operationId: deleteRole
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: role_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/roles/{role_id}/assignments/{subject_id}:
+    put:
+      tags:
+      - roles
+      summary: Give a role to a user, an agent or a group
+      description: Requires scope `necsora-identity:admin`. Safe to repeat.
+      operationId: assignRole
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: role_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: subject_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignmentOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags:
+      - roles
+      summary: Take a role away from a user, an agent or a group
+      description: Requires scope `necsora-identity:admin`. Safe to repeat.
+      operationId: unassignRole
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: role_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: subject_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/roles/{role_id}/assignments:
+    get:
+      tags:
+      - roles
+      summary: List who has a role
+      description: Requires scope `necsora-identity:read`.
+      operationId: listRoleAssignments
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: role_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 26
+          - type: 'null'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignmentPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/permissions:
+    get:
+      tags:
+      - roles
+      summary: List the permissions the modules declare
+      description: Requires scope `necsora-identity:read`.
+      operationId: listDeclaredPermissions
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      - name: module
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeclaredPermissionPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/subjects/{subject_id}/permission-check:
+    get:
+      tags:
+      - roles
+      summary: Check whether a user or an agent has a permission
+      description: Requires scope `necsora-identity:read`. An undeclared permission is not allowed.
+      operationId: checkPermission
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: subject_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      - name: module
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 64
+      - name: kind
+        in: query
+        required: true
+        schema:
+          enum:
+          - function
+          - data
+          type: string
+      - name: name
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 100
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PermissionCheck'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/subjects/{subject_id}/permissions:
+    get:
+      tags:
+      - roles
+      summary: List the permissions of a user or an agent, and where they come from
+      description: Requires scope `necsora-identity:read`.
+      operationId: listSubjectPermissions
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: subject_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubjectPermissionPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/modules/{module}/permissions:
+    put:
+      tags:
+      - modules
+      summary: Set the permissions and predefined roles of a module
+      description: 'Requires scope `necsora-identity:setup`. Send the full lists: what is left out is no
+
+        longer declared, and a role left out becomes ordinary. Safe to repeat.'
+      operationId: setUpModulePermissions
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: module
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 64
+          pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModulePermissionsSetup'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModulePermissions'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags:
+      - modules
+      summary: Withdraw the permissions and predefined roles of a module
+      description: 'Requires scope `necsora-identity:setup`. Predefined roles become ordinary and keep their
+
+        assignments. Safe to repeat.'
+      operationId: removeModulePermissions
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: module
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 64
+          pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /v1/usage:
     get:
       tags:
@@ -1329,39 +1970,31 @@ components:
       properties:
         id:
           type: string
-          title: Id
         ownerUserId:
           type: string
-          title: Owneruserid
         name:
           type: string
-          title: Name
         description:
           anyOf:
           - type: string
           - type: 'null'
-          title: Description
         scopes:
           items:
             type: string
           type: array
-          title: Scopes
         status:
           type: string
           enum:
           - active
           - revoked
-          title: Status
         createdAt:
           type: string
           format: date-time
-          title: Createdat
         revokedAt:
           anyOf:
           - type: string
             format: date-time
           - type: 'null'
-          title: Revokedat
       type: object
       required:
       - id
@@ -1372,7 +2005,6 @@ components:
       - status
       - createdAt
       - revokedAt
-      title: AgentClientOut
     AgentClientPage:
       properties:
         items:
@@ -1395,101 +2027,68 @@ components:
           type: string
           maxLength: 320
           pattern: ^[^@ \t\r\n]+@[^@ \t\r\n]+\.[^@ \t\r\n]+$
-          title: Email
         displayName:
           type: string
           maxLength: 200
           minLength: 1
-          title: Displayname
-        role:
-          type: string
-          enum:
-          - owner
-          - admin
-          - member
-          - viewer
-          title: Role
-          default: member
         externalSubject:
           anyOf:
           - type: string
             maxLength: 200
             minLength: 1
           - type: 'null'
-          title: Externalsubject
           description: The `sub` the external identity provider gives this person
       type: object
       required:
       - email
       - displayName
-      title: UserCreate
     UserOut:
       properties:
         id:
           type: string
-          title: Id
         email:
           type: string
-          title: Email
         displayName:
           type: string
-          title: Displayname
-        role:
-          type: string
-          enum:
-          - owner
-          - admin
-          - member
-          - viewer
-          title: Role
         externalSubject:
           anyOf:
           - type: string
           - type: 'null'
-          title: Externalsubject
         status:
           type: string
           enum:
           - active
           - deactivated
-          title: Status
         createdAt:
           type: string
           format: date-time
-          title: Createdat
         deactivatedAt:
           anyOf:
           - type: string
             format: date-time
           - type: 'null'
-          title: Deactivatedat
       type: object
       required:
       - id
       - email
       - displayName
-      - role
       - externalSubject
       - status
       - createdAt
       - deactivatedAt
-      title: UserOut
     UserPage:
       properties:
         items:
           items:
             $ref: '#/components/schemas/UserOut'
           type: array
-          title: Items
         nextCursor:
           anyOf:
           - type: string
           - type: 'null'
-          title: Nextcursor
       type: object
       required:
       - items
-      title: UserPage
     UserUpdate:
       properties:
         displayName:
@@ -1498,26 +2097,13 @@ components:
             maxLength: 200
             minLength: 1
           - type: 'null'
-          title: Displayname
-        role:
-          anyOf:
-          - type: string
-            enum:
-            - owner
-            - admin
-            - member
-            - viewer
-          - type: 'null'
-          title: Role
         externalSubject:
           anyOf:
           - type: string
             maxLength: 200
             minLength: 1
           - type: 'null'
-          title: Externalsubject
       type: object
-      title: UserUpdate
     GroupCreate:
       properties:
         name:
@@ -1621,16 +2207,12 @@ components:
     GroupUpdate:
       properties:
         name:
-          anyOf:
-          - type: string
-            maxLength: 100
-            minLength: 1
-          - type: 'null'
+          type: string
+          maxLength: 100
+          minLength: 1
         validFrom:
-          anyOf:
-          - type: string
-            format: date
-          - type: 'null'
+          type: string
+          format: date
         validTo:
           anyOf:
           - type: string
@@ -1682,6 +2264,301 @@ components:
       type: object
       required:
       - items
+    RoleCreate:
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+        permissions:
+          items:
+            $ref: '#/components/schemas/PermissionRef'
+          type: array
+          maxItems: 500
+      type: object
+      required:
+      - name
+    PermissionRef:
+      properties:
+        module:
+          type: string
+          maxLength: 64
+          pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
+        kind:
+          type: string
+          enum:
+          - function
+          - data
+        name:
+          type: string
+          maxLength: 100
+          pattern: ^[a-z][a-z0-9-]*$
+      type: object
+      required:
+      - module
+      - kind
+      - name
+    RoleOut:
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        module:
+          anyOf:
+          - type: string
+          - type: 'null'
+        predefined:
+          type: boolean
+        permissions:
+          items:
+            $ref: '#/components/schemas/PermissionRef'
+          type: array
+      type: object
+      required:
+      - id
+      - name
+      - module
+      - predefined
+      - permissions
+    RolePage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/RoleOut'
+          type: array
+        nextCursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      type: object
+      required:
+      - items
+    RoleUpdate:
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+        permissions:
+          items:
+            $ref: '#/components/schemas/PermissionRef'
+          type: array
+          maxItems: 500
+      type: object
+    AssignmentOut:
+      properties:
+        roleId:
+          type: string
+        subjectId:
+          type: string
+        subjectType:
+          type: string
+          enum:
+          - user
+          - agent
+          - group
+        assignedAt:
+          type: string
+          format: date-time
+      type: object
+      required:
+      - roleId
+      - subjectId
+      - subjectType
+      - assignedAt
+    AssignmentPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AssignmentOut'
+          type: array
+        nextCursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      type: object
+      required:
+      - items
+    DeclaredPermissionPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/DeclaredPermission'
+          type: array
+        nextCursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      type: object
+      required:
+      - items
+    DeclaredPermission:
+      properties:
+        module:
+          type: string
+          maxLength: 64
+          pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
+        kind:
+          type: string
+          enum:
+          - function
+          - data
+        name:
+          type: string
+          maxLength: 100
+          pattern: ^[a-z][a-z0-9-]*$
+        scope:
+          type: string
+      type: object
+      required:
+      - module
+      - kind
+      - name
+      - scope
+    PermissionCheck:
+      properties:
+        allowed:
+          type: boolean
+      type: object
+      required:
+      - allowed
+    SubjectPermissionPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/SubjectPermission'
+          type: array
+        nextCursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      type: object
+      required:
+      - items
+    SubjectPermission:
+      properties:
+        module:
+          type: string
+          maxLength: 64
+          pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
+        kind:
+          type: string
+          enum:
+          - function
+          - data
+        name:
+          type: string
+          maxLength: 100
+          pattern: ^[a-z][a-z0-9-]*$
+        sources:
+          items:
+            $ref: '#/components/schemas/SourceOut'
+          type: array
+      type: object
+      required:
+      - module
+      - kind
+      - name
+      - sources
+    SourceOut:
+      properties:
+        roleId:
+          type: string
+        via:
+          type: string
+          enum:
+          - direct
+          - group
+        groupId:
+          anyOf:
+          - type: string
+          - type: 'null'
+      type: object
+      required:
+      - roleId
+      - via
+    ModulePermissionsSetup:
+      properties:
+        functions:
+          items:
+            $ref: '#/components/schemas/Declaration'
+          type: array
+          maxItems: 500
+        data:
+          items:
+            $ref: '#/components/schemas/Declaration'
+          type: array
+          maxItems: 500
+        roles:
+          items:
+            $ref: '#/components/schemas/PredefinedRole'
+          type: array
+          maxItems: 100
+      type: object
+      required:
+      - functions
+      - data
+      - roles
+    Declaration:
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          pattern: ^[a-z][a-z0-9-]*$
+        scope:
+          type: string
+          maxLength: 100
+          pattern: ^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$
+          description: The scope an agent needs for this permission
+      type: object
+      required:
+      - name
+      - scope
+    PredefinedRole:
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+        permissions:
+          items:
+            $ref: '#/components/schemas/OwnPermission'
+          type: array
+          maxItems: 500
+      type: object
+      required:
+      - name
+      - permissions
+    OwnPermission:
+      properties:
+        kind:
+          type: string
+          enum:
+          - function
+          - data
+        name:
+          type: string
+          maxLength: 100
+          pattern: ^[a-z][a-z0-9-]*$
+      type: object
+      required:
+      - kind
+      - name
+    ModulePermissions:
+      properties:
+        permissions:
+          items:
+            $ref: '#/components/schemas/DeclaredPermission'
+          type: array
+        roles:
+          items:
+            $ref: '#/components/schemas/RoleOut'
+          type: array
+      type: object
+      required:
+      - permissions
+      - roles
   responses:
     BadRequest:
       description: Malformed request body

@@ -1,6 +1,9 @@
+from alembic import command
+from alembic.config import Config
 from sqlalchemy import inspect, text
 
-from necsora_identity.db import run_migrations
+from necsora_identity import SCHEMA
+from necsora_identity.db import MIGRATIONS_DIR, make_engine, run_migrations
 
 
 def test_migrations_create_tables(client):
@@ -15,6 +18,10 @@ def test_migrations_create_tables(client):
         "processed_events",
         "groups",
         "group_members",
+        "permissions",
+        "roles",
+        "role_permissions",
+        "role_assignments",
         "alembic_version",
     } <= tables
 
@@ -24,4 +31,26 @@ def test_migrations_are_idempotent(client):
     run_migrations(engine)  # already applied at startup: must be a no-op
     with engine.connect() as connection:
         version = connection.execute(text("SELECT version_num FROM alembic_version")).scalar()
-    assert version == "0007"
+    assert version == "0009"
+
+
+def test_dropping_the_fixed_roles_keeps_the_users(settings):
+    engine = make_engine(settings.db_url, SCHEMA)
+    config = Config()
+    config.set_main_option("script_location", str(MIGRATIONS_DIR))
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0008")
+        connection.execute(
+            text(
+                "INSERT INTO users (id, customer_id, tenant_id, email, display_name, role,"
+                " status, created_at) VALUES ('u1', 'c', 't', 'a@example.test', 'Ada', 'owner',"
+                " 'active', '2026-01-01 00:00:00')"
+            )
+        )
+    run_migrations(engine)
+    with engine.connect() as connection:
+        columns = {c["name"] for c in inspect(connection).get_columns("users")}
+        assert "role" not in columns
+        assert connection.execute(text("SELECT email FROM users")).scalar() == "a@example.test"
+    engine.dispose()

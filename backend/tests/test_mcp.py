@@ -54,6 +54,10 @@ def test_tools_match_api_operations(server, auth):
         "addGroupMember", "removeGroupMember", "listGroupMembers", "listMemberGroups",
         "updateGroup", "deleteGroup",
         "setUpModuleGroups", "removeModuleGroups",
+        "createRole", "listRoles", "getRole", "updateRole", "deleteRole", "assignRole",
+        "unassignRole", "listRoleAssignments", "listDeclaredPermissions",
+        "setUpModulePermissions", "removeModulePermissions", "checkPermission",
+        "listSubjectPermissions",
         "getInstallation", "installModule", "uninstallModule",
     }  # fmt: skip
     assert tools["listUsers"].annotations.read_only_hint is True

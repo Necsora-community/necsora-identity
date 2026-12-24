@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: necsora-identity events
-  version: 0.4.0
+  version: 0.5.0
   description: >
     Events published by necsora-identity. `customerid` is the customer tenant and `tenantid` the application tenant. Every message is a CloudEvents 1.0 envelope
     (structured JSON) as defined by the Necsora conventions; the schemas below describe `data`.
@@ -52,6 +52,31 @@ channels:
     messages:
       groupDeleted:
         $ref: "#/components/messages/groupDeleted"
+  roleCreated:
+    address: necsora.necsora-identity.role.created
+    messages:
+      roleCreated:
+        $ref: "#/components/messages/roleCreated"
+  roleUpdated:
+    address: necsora.necsora-identity.role.updated
+    messages:
+      roleUpdated:
+        $ref: "#/components/messages/roleUpdated"
+  roleDeleted:
+    address: necsora.necsora-identity.role.deleted
+    messages:
+      roleDeleted:
+        $ref: "#/components/messages/roleDeleted"
+  roleAssigned:
+    address: necsora.necsora-identity.role.assigned
+    messages:
+      roleAssigned:
+        $ref: "#/components/messages/roleAssigned"
+  roleUnassigned:
+    address: necsora.necsora-identity.role.unassigned
+    messages:
+      roleUnassigned:
+        $ref: "#/components/messages/roleUnassigned"
 
 operations:
   publishUserCreated:
@@ -90,6 +115,26 @@ operations:
     action: send
     channel:
       $ref: "#/channels/groupDeleted"
+  publishRoleCreated:
+    action: send
+    channel:
+      $ref: "#/channels/roleCreated"
+  publishRoleUpdated:
+    action: send
+    channel:
+      $ref: "#/channels/roleUpdated"
+  publishRoleDeleted:
+    action: send
+    channel:
+      $ref: "#/channels/roleDeleted"
+  publishRoleAssigned:
+    action: send
+    channel:
+      $ref: "#/channels/roleAssigned"
+  publishRoleUnassigned:
+    action: send
+    channel:
+      $ref: "#/channels/roleUnassigned"
 
 components:
   messages:
@@ -138,3 +183,28 @@ components:
       contentType: application/cloudevents+json
       payload:
         $ref: "./group.deleted.json"
+    roleCreated:
+      name: com.necsora.necsora-identity.role.created
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./role.created.json"
+    roleUpdated:
+      name: com.necsora.necsora-identity.role.updated
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./role.updated.json"
+    roleDeleted:
+      name: com.necsora.necsora-identity.role.deleted
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./role.deleted.json"
+    roleAssigned:
+      name: com.necsora.necsora-identity.role.assigned
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./role.assigned.json"
+    roleUnassigned:
+      name: com.necsora.necsora-identity.role.unassigned
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./role.unassigned.json"

@@ -48,7 +48,6 @@ usage_tables = UsageTables(Base.metadata)
 module_tables = ModuleTables(Base.metadata)
 
 
-ROLES = ("owner", "admin", "member", "viewer")
 USER_STATUSES = ("active", "deactivated")
 CLIENT_STATUSES = ("active", "revoked")
 MEMBER_TYPES = ("user", "agent")
@@ -58,7 +57,7 @@ MEMBER_TYPES = ("user", "agent")
 
 
 class User(Base):
-    """A person in one tenant, with their role there.
+    """A person in one tenant.
 
     ``external_subject`` is the ``sub`` the external identity provider gives them. The same
     person can exist in several tenants: email and subject are unique per tenant."""
@@ -76,7 +75,6 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(320))
     display_name: Mapped[str] = mapped_column(String(200))
     external_subject: Mapped[str | None] = mapped_column(String(200))
-    role: Mapped[str] = mapped_column(String(10))  # ROLES
     status: Mapped[str] = mapped_column(String(12), default="active")  # USER_STATUSES
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
     deactivated_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
@@ -145,3 +143,64 @@ class GroupMember(Base):
     customer_id: Mapped[str] = mapped_column(String(64))
     tenant_id: Mapped[str] = mapped_column(String(64))
     added_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
+class Permission(Base):
+    """A function or a type of data that a module declared in a tenant."""
+
+    __tablename__ = "permissions"
+
+    customer_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    module: Mapped[str] = mapped_column(String(64), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(8), primary_key=True)  # function or data
+    name: Mapped[str] = mapped_column(String(100), primary_key=True)
+    scope: Mapped[str] = mapped_column(String(100))  # the scope an agent needs
+
+
+class Role(Base):
+    """A set of permissions of a tenant."""
+
+    __tablename__ = "roles"
+    __table_args__ = (
+        UniqueConstraint("customer_id", "tenant_id", "module", "name_key", name="uq_role_name"),
+        Index("ix_roles_tenant", "customer_id", "tenant_id", "id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(26), primary_key=True)
+    customer_id: Mapped[str] = mapped_column(String(64))
+    tenant_id: Mapped[str] = mapped_column(String(64))
+    # The module that declared a predefined role; empty for the tenant's own.
+    module: Mapped[str] = mapped_column(String(64), default="")
+    name: Mapped[str] = mapped_column(String(100))
+    name_key: Mapped[str] = mapped_column(String(300))  # name, case-folded
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
+class RolePermission(Base):
+    """A permission a role names. It grants nothing while no module declares it."""
+
+    __tablename__ = "role_permissions"
+
+    role_id: Mapped[str] = mapped_column(ForeignKey("roles.id"), primary_key=True)
+    module: Mapped[str] = mapped_column(String(64), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(8), primary_key=True)
+    name: Mapped[str] = mapped_column(String(100), primary_key=True)
+    customer_id: Mapped[str] = mapped_column(String(64))
+    tenant_id: Mapped[str] = mapped_column(String(64))
+
+
+class RoleAssignment(Base):
+    """A role given to a user, an agent or a group."""
+
+    __tablename__ = "role_assignments"
+    __table_args__ = (
+        Index("ix_role_assignments_subject", "customer_id", "tenant_id", "subject_id"),
+    )
+
+    role_id: Mapped[str] = mapped_column(ForeignKey("roles.id"), primary_key=True)
+    subject_id: Mapped[str] = mapped_column(String(26), primary_key=True)
+    subject_type: Mapped[str] = mapped_column(String(5))  # user, agent or group
+    customer_id: Mapped[str] = mapped_column(String(64))
+    tenant_id: Mapped[str] = mapped_column(String(64))
+    assigned_at: Mapped[datetime] = mapped_column(UTCDateTime())

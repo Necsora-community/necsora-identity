@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from ..groups import remove_from_all_groups
 from ..models import AgentClient, User
+from ..permissions import unassign_all
 from .common import (
     EVENT,
     BusDep,
@@ -55,7 +56,6 @@ Email = Annotated[
     str,
     StringConstraints(to_lower=True, max_length=320, pattern=EMAIL_PATTERN),
 ]
-Role = Literal["owner", "admin", "member", "viewer"]
 
 # ---- Users --------------------------------------------------------------------------------
 
@@ -63,7 +63,6 @@ Role = Literal["owner", "admin", "member", "viewer"]
 class UserCreate(CamelModel):
     email: Email
     display_name: str = Field(min_length=1, max_length=200)
-    role: Role = "member"
     external_subject: str | None = Field(
         default=None,
         min_length=1,
@@ -74,7 +73,6 @@ class UserCreate(CamelModel):
 
 class UserUpdate(CamelModel):
     display_name: str | None = Field(default=None, min_length=1, max_length=200)
-    role: Role | None = None
     external_subject: str | None = Field(default=None, min_length=1, max_length=200)
 
 
@@ -82,7 +80,6 @@ class UserOut(CamelModel):
     id: str
     email: str
     display_name: str
-    role: Role
     external_subject: str | None
     status: Literal["active", "deactivated"]
     created_at: datetime
@@ -159,20 +156,6 @@ def _require_unique(session: Session, tenant: Tenant, *, email=None, subject=Non
             raise Conflict("That external subject is already used in this tenant")
 
 
-def _other_active_owner(session: Session, tenant: Tenant, user_id: str) -> bool:
-    return (
-        session.scalar(
-            select(User.id).where(
-                in_tenant(User, tenant),
-                User.role == "owner",
-                User.status == "active",
-                User.id != user_id,
-            )
-        )
-        is not None
-    )
-
-
 # ---- Users --------------------------------------------------------------------------------
 
 
@@ -197,7 +180,6 @@ def create_user(
         email=body.email,
         display_name=body.display_name,
         external_subject=body.external_subject,
-        role=body.role,
         status="active",
         created_at=now(),
     )
@@ -209,7 +191,6 @@ def create_user(
             "userId": user.id,
             "email": user.email,
             "displayName": user.display_name,
-            "role": user.role,
         },
         subject=user.id,
         customer_id=tenant.customer_id,
@@ -240,7 +221,6 @@ def list_users(
             description="Find the person behind an identity-provider `sub`",
         ),
     ] = None,
-    role: Role | None = None,
     status: Literal["active", "deactivated"] | None = None,
     limit: Limit = 50,
     cursor: Cursor = None,
@@ -251,8 +231,6 @@ def list_users(
         query = query.where(User.email == email.lower())
     if external_subject:
         query = query.where(User.external_subject == external_subject)
-    if role:
-        query = query.where(User.role == role)
     if status:
         query = query.where(User.status == status)
     rows, next_cursor = paginate(session, query, limit, cursor, User.id)
@@ -274,19 +252,14 @@ def get_user(user_id: Id, principal: CanRead, tenant: TenantDep, session: Sessio
     "/users/{user_id}",
     response_model=UserOut,
     operation_id="updateUser",
-    summary="Update a user's name, role or external subject",
+    summary="Update a user's name or external subject",
     tags=["users"],
 )
 def update_user(
     user_id: Id, body: UserUpdate, principal: CanAdmin, tenant: TenantDep, session: SessionDep
 ) -> User:
-    """Requires scope `necsora-identity:admin`. The last active owner cannot be demoted."""
+    """Requires scope `necsora-identity:admin`."""
     user = _user(session, tenant, user_id)
-    if body.role is not None and body.role != user.role:
-        last_owner = user.role == "owner" and user.status == "active"
-        if last_owner and not _other_active_owner(session, tenant, user.id):
-            raise Conflict("A tenant that has an owner must keep at least one")
-        user.role = body.role
     if body.display_name is not None:
         user.display_name = body.display_name
     if body.external_subject is not None and body.external_subject != user.external_subject:
@@ -307,14 +280,11 @@ def deactivate_user(
     user_id: Id, principal: CanAdmin, tenant: TenantDep, session: SessionDep, bus: BusDep
 ) -> User:
     """Requires scope `necsora-identity:admin`. Also revokes the agents the person owns in
-    this tenant, so nothing keeps acting for someone who is no longer there. The last active
-    owner cannot be deactivated. The person and their agents leave every group. Safe to
-    repeat."""
+    this tenant, so nothing keeps acting for someone who is no longer there. The person and
+    their agents leave every group and lose every role. Safe to repeat."""
     user = _user(session, tenant, user_id, lock=True)
     if user.status == "deactivated":
         return user
-    if user.role == "owner" and not _other_active_owner(session, tenant, user.id):
-        raise Conflict("A tenant that has an owner must keep at least one")
     at = now()
     user.status, user.deactivated_at = "deactivated", at
     for client in session.scalars(
@@ -326,6 +296,7 @@ def deactivate_user(
     ):
         _revoke(session, bus, tenant, client, at, reason="owner-deactivated")
     remove_from_all_groups(session, bus, tenant, user.id)
+    unassign_all(session, bus, tenant, user.id)
     bus.publish(
         session,
         USER_DEACTIVATED,
@@ -361,6 +332,7 @@ def _revoke(
         tenant_id=tenant.id,
     )
     remove_from_all_groups(session, bus, tenant, client.id)
+    unassign_all(session, bus, tenant, client.id)
 
 
 @router.post(
@@ -473,7 +445,8 @@ def revoke_agent_client(
     session: SessionDep,
     bus: BusDep,
 ) -> AgentClient:
-    """Requires scope `necsora-identity:admin`. The agent leaves every group. Safe to repeat."""
+    """Requires scope `necsora-identity:admin`. The agent leaves every group and loses every
+    role. Safe to repeat."""
     client = _client(session, tenant, agent_client_id, lock=True)
     if client.status == "active":
         _revoke(session, bus, tenant, client, now(), reason="revoked")

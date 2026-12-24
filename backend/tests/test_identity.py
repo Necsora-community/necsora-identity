@@ -38,10 +38,10 @@ def make(client, admin):
 def test_a_tenant_needs_no_setup(client, admin, make):
     user = make.user(tenant="never-registered")
     assert set(user) == {
-        "id", "email", "displayName", "role", "externalSubject",
+        "id", "email", "displayName", "externalSubject",
         "status", "createdAt", "deactivatedAt",
     }  # fmt: skip
-    assert user["role"] == "member" and user["status"] == "active"
+    assert user["status"] == "active"
     found = client.get("/v1/tenants/never-registered/users", headers=admin).json()
     assert [u["id"] for u in found["items"]] == [user["id"]]
 
@@ -114,39 +114,28 @@ def test_external_subject_is_unique_within_a_tenant(client, admin, make):
 
 def test_user_pagination_and_filters(client, admin, make):
     for i in range(5):
-        make.user(f"u{i}@example.test", f"U{i}", role="admin" if i == 0 else "member")
+        make.user(f"u{i}@example.test", f"U{i}")
     page = client.get(f"{T}/users", params={"limit": 2}, headers=admin).json()
     assert len(page["items"]) == 2 and page["nextCursor"]
     rest = client.get(
         f"{T}/users", params={"limit": 10, "cursor": page["nextCursor"]}, headers=admin
     ).json()
     assert len(rest["items"]) == 3 and rest["nextCursor"] is None
-    admins = client.get(f"{T}/users", params={"role": "admin"}, headers=admin).json()["items"]
-    assert [u["email"] for u in admins] == ["u0@example.test"]
 
 
 def test_update_user(client, admin, make):
     user = make.user()
-    updated = client.patch(
-        f"{T}/users/{user['id']}", json={"displayName": "Ada L.", "role": "admin"}, headers=admin
-    )
+    updated = client.patch(f"{T}/users/{user['id']}", json={"displayName": "Ada L."}, headers=admin)
     assert updated.status_code == 200
-    assert updated.json()["displayName"] == "Ada L." and updated.json()["role"] == "admin"
+    assert updated.json()["displayName"] == "Ada L."
 
 
-def test_last_owner_is_protected(client, admin, make):
-    owner = make.user("o@example.test", "Owner", role="owner")
-    assert (
-        client.patch(f"{T}/users/{owner['id']}", json={"role": "member"}, headers=admin).status_code
-        == 409
-    )
-    assert client.post(f"{T}/users/{owner['id']}/deactivation", headers=admin).status_code == 409
-    second = make.user("p@example.test", "Second", role="owner")
-    assert (
-        client.patch(f"{T}/users/{owner['id']}", json={"role": "member"}, headers=admin).status_code
-        == 200
-    )
-    assert client.post(f"{T}/users/{second['id']}/deactivation", headers=admin).status_code == 409
+def test_a_role_sent_by_an_old_client_is_ignored(client, admin, make):
+    user = make.user(role="owner")
+    assert "role" not in user
+    updated = client.patch(f"{T}/users/{user['id']}", json={"role": "member"}, headers=admin)
+    assert updated.status_code == 200 and "role" not in updated.json()
+    assert client.post(f"{T}/users/{user['id']}/deactivation", headers=admin).status_code == 200
 
 
 def test_agent_client_lifecycle(client, admin, make):
