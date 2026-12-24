@@ -66,7 +66,7 @@ def build_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.session_factory = sessionmaker(engine, expire_on_commit=False)
     app.state.bus = bus
-    installation = make_installation(engine)
+    installation = make_installation(engine, bus)
     for router in (identity.router, groups.router, modules.router, roles.router):
         app.include_router(router, prefix="/v1", dependencies=[Depends(installation.require)])
     app.include_router(

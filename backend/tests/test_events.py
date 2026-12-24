@@ -187,9 +187,11 @@ def test_predefined_groups_publish_events(client, auth):
     client.put(path, json={"groups": ["Editors"]}, headers=headers)  # nothing new: no event
     client.delete(path, headers=headers)
 
-    assert wait_until(lambda: len(group_events(client)) == 2)
+    # admin, users and Editors are created, then withdrawn
+    assert wait_until(lambda: len(group_events(client)) == 6)
     time.sleep(0.2)
-    created, updated = group_events(client)
+    events = [e for e in group_events(client) if e["data"]["name"].startswith("Editors")]
+    created, updated = events
     assert created["type"].endswith("group.created") and created["data"]["module"] == "billing"
     assert updated["type"].endswith("group.updated") and updated["data"]["module"] is None
     assert updated["data"]["name"] == "Editors (billing)"

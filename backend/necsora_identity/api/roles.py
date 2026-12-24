@@ -12,11 +12,10 @@ from sqlalchemy.exc import IntegrityError
 
 from .. import permissions
 from ..models import Role, RoleAssignment
+from .access import ManageAccess, ReadAccess
 from .common import (
     BusDep,
     CamelModel,
-    CanAdmin,
-    CanRead,
     Cursor,
     Id,
     Limit,
@@ -26,7 +25,7 @@ from .common import (
 )
 from .groups import Name
 from .identity import Scope
-from .modules import CanSetUp, ModuleName, check_case, run_setup
+from .modules import CanSetUp, ModuleName, check_case, check_other_module, run_setup
 
 logger = logging.getLogger(__name__)
 
@@ -95,8 +94,8 @@ class PermissionCheck(CamelModel):
 
 
 class SourceOut(CamelModel):
-    role_id: str
-    via: Literal["direct", "group"]
+    role_id: str | None = None
+    via: Literal["direct", "group", "admin-group"]
     group_id: str | None = None
 
 
@@ -183,10 +182,10 @@ def _page_by_key(items: list, limit: int, cursor: str | None) -> tuple[list, str
     tags=["roles"],
 )
 def create_role(
-    body: RoleCreate, principal: CanAdmin, tenant: TenantDep, session: SessionDep, bus: BusDep
+    body: RoleCreate, principal: ManageAccess, tenant: TenantDep, session: SessionDep, bus: BusDep
 ) -> RoleOut:
-    """Requires scope `necsora-identity:admin`. Names are unique among the tenant's own roles,
-    ignoring case. Only declared permissions can be named."""
+    """Requires scope `necsora-identity:admin`, or being in identity's `admin` group. Names are
+    unique among the tenant's own roles, ignoring case. Only declared permissions can be named."""
     refs = _refs(body.permissions)
     permissions.check_declared(session, tenant, refs)
     try:
@@ -216,7 +215,7 @@ def create_role(
     tags=["roles"],
 )
 def list_roles(
-    principal: CanRead,
+    principal: ReadAccess,
     tenant: TenantDep,
     session: SessionDep,
     name: Annotated[str | None, Query(max_length=100)] = None,
@@ -224,7 +223,8 @@ def list_roles(
     limit: Limit = 50,
     cursor: Cursor = None,
 ) -> RolePage:
-    """Requires scope `necsora-identity:read`. Filters combine with AND."""
+    """Requires scope `necsora-identity:read`, or being in identity's `admin` group. Filters combine
+    with AND."""
     query = select(Role).where(in_tenant(Role, tenant))
     if name:
         query = query.where(Role.name_key == name.casefold())
@@ -241,8 +241,8 @@ def list_roles(
     summary="Get a role",
     tags=["roles"],
 )
-def get_role(role_id: Id, principal: CanRead, tenant: TenantDep, session: SessionDep) -> RoleOut:
-    """Requires scope `necsora-identity:read`."""
+def get_role(role_id: Id, principal: ReadAccess, tenant: TenantDep, session: SessionDep) -> RoleOut:
+    """Requires scope `necsora-identity:read`, or being in identity's `admin` group."""
     return _roles_out(session, [permissions.get_role(session, tenant, role_id)])[0]
 
 
@@ -256,13 +256,13 @@ def get_role(role_id: Id, principal: CanRead, tenant: TenantDep, session: Sessio
 def update_role(
     role_id: Id,
     body: RoleUpdate,
-    principal: CanAdmin,
+    principal: ManageAccess,
     tenant: TenantDep,
     session: SessionDep,
     bus: BusDep,
 ) -> RoleOut:
-    """Requires scope `necsora-identity:admin`. Only the fields sent change; `permissions`
-    replaces the whole list."""
+    """Requires scope `necsora-identity:admin`, or being in identity's `admin` group. Only the
+    fields sent change; `permissions` replaces the whole list."""
     role = permissions.get_role(session, tenant, role_id, lock=True)
     permissions.check_not_predefined(role)
     before = permissions.role_data(session, role)
@@ -294,9 +294,10 @@ def update_role(
     tags=["roles"],
 )
 def delete_role(
-    role_id: Id, principal: CanAdmin, tenant: TenantDep, session: SessionDep, bus: BusDep
+    role_id: Id, principal: ManageAccess, tenant: TenantDep, session: SessionDep, bus: BusDep
 ) -> Response:
-    """Requires scope `necsora-identity:admin`. Its assignments are dropped with it."""
+    """Requires scope `necsora-identity:admin`, or being in identity's `admin` group. Its
+    assignments are dropped with it."""
     role = permissions.get_role(session, tenant, role_id, lock=True)
     permissions.check_not_predefined(role)
     permissions.delete_role(session, bus, tenant, role)
@@ -318,12 +319,13 @@ def delete_role(
 def assign_role(
     role_id: Id,
     subject_id: Id,
-    principal: CanAdmin,
+    principal: ManageAccess,
     tenant: TenantDep,
     session: SessionDep,
     bus: BusDep,
 ) -> RoleAssignment:
-    """Requires scope `necsora-identity:admin`. Safe to repeat."""
+    """Requires scope `necsora-identity:admin`, or being in identity's `admin` group. Safe to
+    repeat."""
     role = permissions.get_role(session, tenant, role_id)
     try:
         assignment = permissions.assign(session, bus, tenant, role, subject_id)
@@ -348,12 +350,13 @@ def assign_role(
 def unassign_role(
     role_id: Id,
     subject_id: Id,
-    principal: CanAdmin,
+    principal: ManageAccess,
     tenant: TenantDep,
     session: SessionDep,
     bus: BusDep,
 ) -> Response:
-    """Requires scope `necsora-identity:admin`. Safe to repeat."""
+    """Requires scope `necsora-identity:admin`, or being in identity's `admin` group. Safe to
+    repeat."""
     role = permissions.get_role(session, tenant, role_id)
     permissions.unassign(session, bus, tenant, role, subject_id)
     session.commit()
@@ -369,13 +372,13 @@ def unassign_role(
 )
 def list_role_assignments(
     role_id: Id,
-    principal: CanRead,
+    principal: ReadAccess,
     tenant: TenantDep,
     session: SessionDep,
     limit: Limit = 50,
     cursor: Cursor = None,
 ) -> AssignmentPage:
-    """Requires scope `necsora-identity:read`."""
+    """Requires scope `necsora-identity:read`, or being in identity's `admin` group."""
     role = permissions.get_role(session, tenant, role_id)
     query = select(RoleAssignment).where(RoleAssignment.role_id == role.id)
     rows, next_cursor = paginate(session, query, limit, cursor, RoleAssignment.subject_id)
@@ -395,14 +398,14 @@ def list_role_assignments(
     tags=["roles"],
 )
 def list_declared_permissions(
-    principal: CanRead,
+    principal: ReadAccess,
     tenant: TenantDep,
     session: SessionDep,
     module: Annotated[str | None, Query(max_length=64)] = None,
     limit: Limit = 50,
     cursor: KeyCursor = None,
 ) -> DeclaredPermissionPage:
-    """Requires scope `necsora-identity:read`."""
+    """Requires scope `necsora-identity:read`, or being in identity's `admin` group."""
     found = _declared_out(permissions.declared(session, tenant, module))
     items, next_cursor = _page_by_key(found, limit, cursor)
     return DeclaredPermissionPage(items=items, next_cursor=next_cursor)
@@ -417,14 +420,15 @@ def list_declared_permissions(
 )
 def check_permission(
     subject_id: Id,
-    principal: CanRead,
+    principal: ReadAccess,
     tenant: TenantDep,
     session: SessionDep,
     module: Annotated[str, Query(max_length=64)],
     kind: Kind,
     name: Annotated[str, Query(max_length=100)],
 ) -> PermissionCheck:
-    """Requires scope `necsora-identity:read`. An undeclared permission is not allowed."""
+    """Requires scope `necsora-identity:read`, or being in identity's `admin` group. An undeclared
+    permission is not allowed."""
     ref = permissions.Ref(module, kind, name)
     return PermissionCheck(allowed=ref in permissions.effective(session, tenant, subject_id))
 
@@ -438,13 +442,13 @@ def check_permission(
 )
 def list_subject_permissions(
     subject_id: Id,
-    principal: CanRead,
+    principal: ReadAccess,
     tenant: TenantDep,
     session: SessionDep,
     limit: Limit = 50,
     cursor: KeyCursor = None,
 ) -> SubjectPermissionPage:
-    """Requires scope `necsora-identity:read`."""
+    """Requires scope `necsora-identity:read`, or being in identity's `admin` group."""
     found = [
         SubjectPermission(**ref._asdict(), sources=[SourceOut.model_validate(s) for s in sources])
         for ref, sources in permissions.effective(session, tenant, subject_id).items()
@@ -496,8 +500,9 @@ def set_up_module_permissions(
     session: SessionDep,
     bus: BusDep,
 ) -> ModulePermissions:
-    """Requires scope `necsora-identity:setup`. Send the full lists: what is left out is no
-    longer declared, and a role left out becomes ordinary. Safe to repeat."""
+    """Requires scope `necsora-identity:setup`. Send the full lists: what is left out is no longer
+    declared, and a role left out becomes ordinary. Safe to repeat."""
+    check_other_module(module)
     declared, roles = _declarations(body)
     rows = run_setup(
         session,
@@ -525,5 +530,6 @@ def remove_module_permissions(
 ) -> Response:
     """Requires scope `necsora-identity:setup`. Predefined roles become ordinary and keep their
     assignments. Safe to repeat."""
+    check_other_module(module)
     run_setup(session, lambda: permissions.remove_module(session, bus, tenant, module))
     return Response(status_code=204)

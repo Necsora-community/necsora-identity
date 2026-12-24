@@ -2,7 +2,7 @@ apiVersion: necsora.com/v0
 kind: Component
 metadata:
   name: necsora-identity
-  version: 0.7.0
+  version: 0.8.0
   description: "Users, roles and agent clients per tenant, linked to an external identity provider"
   license: AGPL-3.0-only
   repository: https://github.com/Necsora-community/necsora-identity
@@ -10,7 +10,7 @@ metadata:
   maturity: experimental
 
 runtime:
-  image: ghcr.io/necsora-community/necsora-identity:0.7.0
+  image: ghcr.io/necsora-community/necsora-identity:0.8.0
   port: 8080
 
 provides:
@@ -94,7 +94,8 @@ agent:
     answer is no, and an agent also needs the matching scope. Groups are sets of users and agents of a
     tenant, valid between two days; they grant no permissions, and listMemberGroups says which
     groups someone is in today. Modules create predefined groups with setUpModuleGroups when
-    they are set up in a tenant; those cannot be renamed or deleted. Every call names the application tenant in
+    they are set up in a tenant; those cannot be renamed or deleted. Every module has an admin
+    group, whose members hold all its permissions, and a users group. Every call names the application tenant in
     the path (/v1/tenants/{tenantId}/...), chosen by the calling application; a tenant needs
     no setup, it exists as soon as something is stored under it. uninstallModule closes a
     tenant and keeps its data (purge=true deletes it); installModule opens it again. Use it to resolve an

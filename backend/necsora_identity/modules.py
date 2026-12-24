@@ -13,6 +13,8 @@ from .api.common import in_tenant, now
 from .models import Group
 
 NAME_LENGTH = 100
+# Every module set up in a tenant has these, whatever it declares.
+ALWAYS = ("admin", "users")
 
 
 def module_groups(session: Session, tenant: Tenant, module: str) -> list[Group]:
@@ -25,8 +27,9 @@ def set_up_groups(
 ) -> list[Group]:
     """Make the module's predefined groups in the tenant exactly those named.
 
-    ``names`` must not differ only in case. Returns the module's groups."""
-    wanted = {name.casefold(): name for name in names}
+    ``admin`` and ``users`` are always there. ``names`` must not differ only in case. Returns
+    the module's groups."""
+    wanted = {name.casefold(): name for name in (*names, *ALWAYS)}
     present = {group.name_key: group for group in module_groups(session, tenant, module)}
     for key, group in present.items():
         if key not in wanted:
