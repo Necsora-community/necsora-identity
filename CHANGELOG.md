@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-24
+
+### Added
+- Predefined groups of modules (migration `0007`): `setUpModuleGroups` and `removeModuleGroups`, with the new scope `necsora-identity:setup`
+- Groups and the events `group.created` and `group.updated` have `module`; groups also have `predefined`
+
+### Changed
+- `updateGroup` and `deleteGroup` answer 409 on a predefined group
+- A group name can be shared by groups of different modules, so `listGroups?name=` may return several
+
 ## [0.5.0] - 2026-12-23
 
 ### Added

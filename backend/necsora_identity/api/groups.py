@@ -59,9 +59,16 @@ class GroupUpdate(CamelModel):
 class GroupOut(CamelModel):
     id: str
     name: str
+    module: str | None = Field(description="The module that predefined the group")
+    predefined: bool
     valid_from: date
     valid_to: date | None
     created_at: datetime
+
+    @field_validator("module", mode="before")
+    @classmethod
+    def _ordinary(cls, value: str | None) -> str | None:
+        return value or None
 
 
 class GroupPage(CamelModel):
@@ -84,14 +91,6 @@ class MembershipPage(CamelModel):
 def _check_dates(valid_from: date, valid_to: date | None) -> None:
     if valid_to is not None and valid_to < valid_from:
         raise Problem(422, "invalid-dates", "Invalid dates", "The end date is before the start")
-
-
-def _group_data(group: Group) -> dict:
-    return {
-        "name": group.name,
-        "validFrom": group.valid_from.isoformat(),
-        "validTo": group.valid_to.isoformat() if group.valid_to else None,
-    }
 
 
 @router.post(
@@ -130,7 +129,7 @@ def create_group(
     except IntegrityError as exc:
         session.rollback()
         raise Conflict(f"The tenant already has a group named '{body.name}'") from exc
-    groups.publish(session, bus, tenant, groups.GROUP_CREATED, group.id, _group_data(group))
+    groups.publish(session, bus, tenant, groups.GROUP_CREATED, group.id, groups.group_data(group))
     session.commit()
     logger.info("Group created", extra={"groupId": group.id})
     return group
@@ -189,7 +188,8 @@ def update_group(
     """Requires scope `necsora-identity:admin`. Only the fields sent change; `"validTo": null`
     removes the end."""
     group = groups.get_group(session, tenant, group_id, lock=True)
-    before = _group_data(group)
+    groups.check_not_predefined(group)
+    before = groups.group_data(group)
     sent = body.model_fields_set
     if "name" in sent:
         group.name, group.name_key = body.name, body.name.casefold()
@@ -198,14 +198,14 @@ def update_group(
     if "valid_to" in sent:
         group.valid_to = body.valid_to
     _check_dates(group.valid_from, group.valid_to)
-    if _group_data(group) == before:
+    if groups.group_data(group) == before:
         return group
     try:
         session.flush()
     except IntegrityError as exc:
         session.rollback()
         raise Conflict(f"The tenant already has a group named '{body.name}'") from exc
-    groups.publish(session, bus, tenant, groups.GROUP_UPDATED, group.id, _group_data(group))
+    groups.publish(session, bus, tenant, groups.GROUP_UPDATED, group.id, groups.group_data(group))
     session.commit()
     return group
 
@@ -222,6 +222,7 @@ def delete_group(
 ) -> Response:
     """Requires scope `necsora-identity:admin`. Its members stay in the tenant."""
     group = groups.get_group(session, tenant, group_id, lock=True)
+    groups.check_not_predefined(group)
     groups.delete_group(session, bus, tenant, group)
     session.commit()
     logger.info("Group deleted", extra={"groupId": group_id})

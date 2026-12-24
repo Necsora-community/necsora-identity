@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: necsora-identity
-  version: 0.5.0
-  description: Organizations, users, roles and agent clients of a Necsora installation, linked to an external
-    identity provider
+  version: 0.6.0
+  description: Organizations, users, roles and agent clients of a Necsora installation, linked to an external identity
+    provider
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -18,6 +18,8 @@ tags:
   description: Agents that act in a tenant on behalf of a person
 - name: groups
   description: Sets of users and agents of a tenant
+- name: modules
+  description: What modules declare in a tenant when they are set up
 - name: installation
   description: Installing and uninstalling the module in an application tenant
 - name: usage
@@ -614,9 +616,12 @@ paths:
       tags:
       - groups
       summary: Create a group
-      description: Requires scope `necsora-identity:admin`. Names are unique in the tenant, ignoring case. Without
-        `validFrom` the group is valid from today (UTC).
+      description: 'Requires scope `necsora-identity:admin`. Names are unique in the tenant, ignoring case.
+
+        Without `validFrom` the group is valid from today (UTC).'
       operationId: createGroup
+      security:
+      - HTTPBearer: []
       parameters:
       - name: tenantId
         in: path
@@ -625,7 +630,6 @@ paths:
           type: string
           pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
           description: Application tenant, chosen by the calling application
-          title: Tenantid
         description: Application tenant, chosen by the calling application
       requestBody:
         required: true
@@ -656,6 +660,8 @@ paths:
       summary: List the groups of a tenant
       description: Requires scope `necsora-identity:read`. Expired groups are included.
       operationId: listGroups
+      security:
+      - HTTPBearer: []
       parameters:
       - name: tenantId
         in: path
@@ -664,7 +670,6 @@ paths:
           type: string
           pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
           description: Application tenant, chosen by the calling application
-          title: Tenantid
         description: Application tenant, chosen by the calling application
       - name: name
         in: query
@@ -712,6 +717,8 @@ paths:
       summary: Get a group
       description: Requires scope `necsora-identity:read`.
       operationId: getGroup
+      security:
+      - HTTPBearer: []
       parameters:
       - name: group_id
         in: path
@@ -727,7 +734,6 @@ paths:
           type: string
           pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
           description: Application tenant, chosen by the calling application
-          title: Tenantid
         description: Application tenant, chosen by the calling application
       responses:
         '200':
@@ -750,9 +756,12 @@ paths:
       tags:
       - groups
       summary: Rename a group or change its validity
-      description: 'Requires scope `necsora-identity:admin`. Only the fields sent change; `"validTo": null` removes
-        the end.'
+      description: 'Requires scope `necsora-identity:admin`. Only the fields sent change; `"validTo": null`
+
+        removes the end.'
       operationId: updateGroup
+      security:
+      - HTTPBearer: []
       parameters:
       - name: group_id
         in: path
@@ -768,7 +777,6 @@ paths:
           type: string
           pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
           description: Application tenant, chosen by the calling application
-          title: Tenantid
         description: Application tenant, chosen by the calling application
       requestBody:
         required: true
@@ -986,6 +994,8 @@ paths:
       summary: List the groups of a user or an agent
       description: Requires scope `necsora-identity:read`. Only the groups valid today.
       operationId: listMemberGroups
+      security:
+      - HTTPBearer: []
       parameters:
       - name: member_id
         in: path
@@ -1001,7 +1011,6 @@ paths:
           type: string
           pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
           description: Application tenant, chosen by the calling application
-          title: Tenantid
         description: Application tenant, chosen by the calling application
       - name: limit
         in: query
@@ -1032,6 +1041,93 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/modules/{module}/groups:
+    put:
+      tags:
+      - modules
+      summary: Set the predefined groups of a module
+      description: 'Requires scope `necsora-identity:setup`. Send the full list: a group left out becomes
+
+        ordinary. Safe to repeat.'
+      operationId: setUpModuleGroups
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: module
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 64
+          pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModuleGroupsSetup'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModuleGroups'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags:
+      - modules
+      summary: Withdraw all predefined groups of a module
+      description: 'Requires scope `necsora-identity:setup`. The groups become ordinary and keep their
+
+        members. Safe to repeat.'
+      operationId: removeModuleGroups
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: module
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 64
+          pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -1093,7 +1189,9 @@ paths:
       tags:
       - usage
       summary: List the calls made to this component, newest first
-      description: 'Requires scope `<component>:read`. Only the calls of the caller''s customer tenant are visible: who made each one (the user and, for an agent, its token), when, which operation and path, the status and how long it took. Never the content. Pass the returned `nextCursor` as `cursor` for the next page.'
+      description: 'Requires scope `<component>:read`. Only the calls of the caller''s customer tenant are visible:
+        who made each one (the user and, for an agent, its token), when, which operation and path, the status and
+        how long it took. Never the content. Pass the returned `nextCursor` as `cursor` for the next page.'
       operationId: listCalls
       parameters:
       - name: tenantId
@@ -1421,31 +1519,39 @@ components:
       type: object
       title: UserUpdate
     GroupCreate:
-      type: object
       properties:
         name:
           type: string
-          minLength: 1
           maxLength: 100
+          minLength: 1
         validFrom:
           anyOf:
           - type: string
             format: date
           - type: 'null'
+          description: Defaults to today (UTC)
         validTo:
           anyOf:
           - type: string
             format: date
           - type: 'null'
+          description: 'Last day; none: never expires'
+      type: object
       required:
       - name
     GroupOut:
-      type: object
       properties:
         id:
           type: string
         name:
           type: string
+        module:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: The module that predefined the group
+        predefined:
+          type: boolean
         validFrom:
           type: string
           format: date
@@ -1457,23 +1563,26 @@ components:
         createdAt:
           type: string
           format: date-time
+      type: object
       required:
       - id
       - name
+      - module
+      - predefined
       - validFrom
       - validTo
       - createdAt
     GroupPage:
-      type: object
       properties:
         items:
-          type: array
           items:
             $ref: '#/components/schemas/GroupOut'
+          type: array
         nextCursor:
           anyOf:
           - type: string
           - type: 'null'
+      type: object
       required:
       - items
     MembershipOut:
@@ -1510,20 +1619,25 @@ components:
       required:
       - items
     GroupUpdate:
-      type: object
       properties:
         name:
-          type: string
-          minLength: 1
-          maxLength: 100
+          anyOf:
+          - type: string
+            maxLength: 100
+            minLength: 1
+          - type: 'null'
         validFrom:
-          type: string
-          format: date
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
         validTo:
           anyOf:
           - type: string
             format: date
           - type: 'null'
+          description: '`null` removes the end'
+      type: object
     Problem:
       type: object
       description: Problem Details (RFC 9457)
@@ -1546,6 +1660,28 @@ components:
         correlationId:
           type: string
       additionalProperties: true
+    ModuleGroupsSetup:
+      properties:
+        groups:
+          items:
+            type: string
+            maxLength: 100
+            minLength: 1
+          type: array
+          maxItems: 100
+          description: The full list, possibly empty
+      type: object
+      required:
+      - groups
+    ModuleGroups:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/GroupOut'
+          type: array
+      type: object
+      required:
+      - items
   responses:
     BadRequest:
       description: Malformed request body

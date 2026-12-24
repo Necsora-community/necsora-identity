@@ -143,6 +143,7 @@ def test_group_changes_publish_events(client, auth):
     assert events[0]["data"] == {
         "groupId": group["id"],
         "name": "Sales",
+        "module": None,
         "validFrom": group["validFrom"],
         "validTo": None,
     }
@@ -175,5 +176,23 @@ def test_updating_and_deleting_a_group_publish_events(client, auth):
     assert events[2]["data"]["name"] == "Marketing"
     assert events[3]["data"] == {"groupId": group["id"]}
     for name, event in zip(names, events, strict=True):
+        schema = json.loads((EVENTS_DIR / f"{name}.json").read_text(encoding="utf-8"))
+        jsonschema.validate(event["data"], schema)
+
+
+def test_predefined_groups_publish_events(client, auth):
+    headers = auth(auth.READ, auth.ADMIN, auth.SETUP)
+    path = "/v1/tenants/fit-point/modules/billing/groups"
+    client.put(path, json={"groups": ["Editors"]}, headers=headers)
+    client.put(path, json={"groups": ["Editors"]}, headers=headers)  # nothing new: no event
+    client.delete(path, headers=headers)
+
+    assert wait_until(lambda: len(group_events(client)) == 2)
+    time.sleep(0.2)
+    created, updated = group_events(client)
+    assert created["type"].endswith("group.created") and created["data"]["module"] == "billing"
+    assert updated["type"].endswith("group.updated") and updated["data"]["module"] is None
+    assert updated["data"]["name"] == "Editors (billing)"
+    for name, event in (("group.created", created), ("group.updated", updated)):
         schema = json.loads((EVENTS_DIR / f"{name}.json").read_text(encoding="utf-8"))
         jsonschema.validate(event["data"], schema)

@@ -41,6 +41,23 @@ def _publish_member(
     publish(session, bus, tenant, type_, membership.group_id, data)
 
 
+def group_data(group: Group) -> dict:
+    return {
+        "name": group.name,
+        "module": group.module or None,
+        "validFrom": group.valid_from.isoformat(),
+        "validTo": group.valid_to.isoformat() if group.valid_to else None,
+    }
+
+
+def check_not_predefined(group: Group) -> None:
+    if group.predefined:
+        raise Conflict(
+            f"Group {group.id} is predefined by the module '{group.module}': "
+            "it cannot be changed or deleted"
+        )
+
+
 def get_group(session: Session, tenant: Tenant, group_id: str, *, lock: bool = False) -> Group:
     group = session.get(Group, group_id, with_for_update=lock or None)
     if group is None or (group.customer_id, group.tenant_id) != tenant.key:
