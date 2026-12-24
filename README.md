@@ -2,7 +2,7 @@
 
 Users, roles and agent clients per tenant, linked to an external identity provider
 
-> Status: `experimental` (v0.8). A [Necsora](https://necsora.com) component, generated from [component-template](https://github.com/Necsora-community/component-template).
+> Status: `experimental` (v0.9). A [Necsora](https://necsora.com) component, generated from [component-template](https://github.com/Necsora-community/component-template).
 
 ## Quickstart
 
@@ -31,6 +31,7 @@ Everything lives in an **application tenant**, which the calling application cho
 
 - Emails are lower-cased and unique **within a tenant**, and so are external subjects; the same person can exist in several tenants.
 - A **role** is a set of permissions, assigned to users, agents and groups. A **permission** is to run a function, or to see a type of data, that a module declared in the tenant. Someone has the permissions of their own roles and of the roles of their groups valid today; `checkPermission` answers for one, `listSubjectPermissions` says where each comes from. Without a role granting it, a permission is denied. An agent also needs, among its scopes, the one the module declared for the permission. Nothing is cached: a change applies from the next check. This component answers; enforcing the answer is up to whoever runs the function.
+- A **profile** is a named set of roles, assigned to users, agents and groups like a role. It is valid from a day to an optional last day (UTC): outside them it grants nothing but keeps its roles and assignments. What a profile holds counts as it is at the time of each check.
 - Every module set up in a tenant has two predefined groups there, `admin` and `users`. Members of `admin` have every permission of that module (an agent within its scopes); `users` grants nothing by itself. Members of the `admin` group of `necsora-identity` can also read and manage groups and roles of their tenant without `necsora-identity:admin` in their token, if it is their own token (not an agent acting for them) and its `sub` is their `externalSubject`. Identity creates its two groups when it is installed (`installModule`); on a tenant installed earlier, install it again.
 - A **predefined role** is one a module creates. Administrators assign it but cannot change or delete it; withdrawn, it becomes an ordinary role called `<name> (<module>)`.
 - A **group** is a set of users and agents of a tenant. Its name is unique there, ignoring case. It is valid from a day (by default the day it is created) to an optional last day, both UTC: outside them it keeps its members, but is not among their groups. Groups grant no permissions.
@@ -70,6 +71,12 @@ The contract is [`api/openapi.yaml`](api/openapi.yaml) and is the source of trut
 | `checkPermission` | `GET /v1/tenants/{tenantId}/subjects/{subjectId}/permission-check?module=&kind=&name=` | read |
 | `listSubjectPermissions` | `GET /v1/tenants/{tenantId}/subjects/{subjectId}/permissions` | read |
 | `setUpModulePermissions`, `removeModulePermissions` | `PUT`, `DELETE /v1/tenants/{tenantId}/modules/{module}/permissions` | setup |
+| `createProfile` | `POST /v1/tenants/{tenantId}/profiles` | admin |
+| `listProfiles`, `getProfile` | `GET /v1/tenants/{tenantId}/profiles[/{profileId}]` (`?name=` on the list) | read |
+| `updateProfile`, `deleteProfile` | `PATCH`, `DELETE /v1/tenants/{tenantId}/profiles/{profileId}` | admin |
+| `addProfileRole`, `removeProfileRole` | `PUT`, `DELETE /v1/tenants/{tenantId}/profiles/{profileId}/roles/{roleId}` | admin |
+| `assignProfile`, `unassignProfile` | `PUT`, `DELETE /v1/tenants/{tenantId}/profiles/{profileId}/assignments/{subjectId}` | admin |
+| `listProfileAssignments` | `GET /v1/tenants/{tenantId}/profiles/{profileId}/assignments` | read |
 | `setUpModuleGroups`, `removeModuleGroups` | `PUT`, `DELETE /v1/tenants/{tenantId}/modules/{module}/groups` | setup |
 
 Lists use cursor pagination (`limit`, `cursor`, `nextCursor`). Errors follow Problem Details (RFC 9457).
@@ -104,6 +111,11 @@ Published as CloudEvents through a transactional outbox (an event exists if and 
 | `com.necsora.necsora-identity.role.deleted` | [`events/role.deleted.json`](events/role.deleted.json) |
 | `com.necsora.necsora-identity.role.assigned` | [`events/role.assigned.json`](events/role.assigned.json) |
 | `com.necsora.necsora-identity.role.unassigned` | [`events/role.unassigned.json`](events/role.unassigned.json) |
+| `com.necsora.necsora-identity.profile.created` | [`events/profile.created.json`](events/profile.created.json) |
+| `com.necsora.necsora-identity.profile.updated` | [`events/profile.updated.json`](events/profile.updated.json) |
+| `com.necsora.necsora-identity.profile.deleted` | [`events/profile.deleted.json`](events/profile.deleted.json) |
+| `com.necsora.necsora-identity.profile.assigned` | [`events/profile.assigned.json`](events/profile.assigned.json) |
+| `com.necsora.necsora-identity.profile.unassigned` | [`events/profile.unassigned.json`](events/profile.unassigned.json) |
 
 Every event carries `customerid` and `tenantid`. Full description in [`events/asyncapi.yaml`](events/asyncapi.yaml). To consume events from other components, add handlers in `backend/necsora_identity/handlers.py`: each runs at most once per event, in a transaction.
 
@@ -166,7 +178,7 @@ It installs [Spec Kit](https://github.com/github/spec-kit) and the [TDD extensio
 ```yaml
 components:
   - name: necsora-identity
-    version: ^0.8
+    version: ^0.9
 ```
 
 ## Keeping up with the template

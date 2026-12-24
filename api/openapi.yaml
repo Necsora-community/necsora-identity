@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: necsora-identity
-  version: 0.8.0
+  version: 0.9.0
   description: Organizations, users, roles and agent clients of a Necsora installation, linked to an external identity
     provider
   license:
@@ -22,6 +22,8 @@ tags:
   description: What modules declare in a tenant when they are set up
 - name: roles
   description: Permissions, and the roles that grant them to users, agents and groups
+- name: profiles
+  description: Sets of roles, valid between two days
 - name: installation
   description: Installing and uninstalling the module in an application tenant
 - name: usage
@@ -1798,6 +1800,491 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/profiles:
+    post:
+      tags:
+      - profiles
+      summary: Create a profile
+      description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Names are
+
+        unique in the tenant, ignoring case. Without `validFrom` it is valid from today (UTC).'
+      operationId: createProfile
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileOut'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    get:
+      tags:
+      - profiles
+      summary: List the profiles of a tenant
+      description: 'Requires scope `necsora-identity:read`, or being in identity''s `admin` group. Expired
+
+        profiles are included.'
+      operationId: listProfiles
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      - name: name
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 26
+          - type: 'null'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfilePage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/profiles/{profile_id}:
+    get:
+      tags:
+      - profiles
+      summary: Get a profile
+      description: Requires scope `necsora-identity:read`, or being in identity's `admin` group.
+      operationId: getProfile
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: profile_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    patch:
+      tags:
+      - profiles
+      summary: Rename a profile or change its validity
+      description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Only the
+
+        fields sent change; `"validTo": null` removes the end.'
+      operationId: updateProfile
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: profile_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileOut'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags:
+      - profiles
+      summary: Delete a profile
+      description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Its
+
+        assignments are dropped; its roles stay.'
+      operationId: deleteProfile
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: profile_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/profiles/{profile_id}/roles/{role_id}:
+    put:
+      tags:
+      - profiles
+      summary: Put a role in a profile
+      description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Safe to
+
+        repeat.'
+      operationId: addProfileRole
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: profile_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: role_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags:
+      - profiles
+      summary: Take a role out of a profile
+      description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Safe to
+
+        repeat.'
+      operationId: removeProfileRole
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: profile_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: role_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/profiles/{profile_id}/assignments/{subject_id}:
+    put:
+      tags:
+      - profiles
+      summary: Give a profile to a user, an agent or a group
+      description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Safe to
+
+        repeat.'
+      operationId: assignProfile
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: profile_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: subject_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileAssignmentOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags:
+      - profiles
+      summary: Take a profile away from a user, an agent or a group
+      description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Safe to
+
+        repeat.'
+      operationId: unassignProfile
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: profile_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: subject_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/profiles/{profile_id}/assignments:
+    get:
+      tags:
+      - profiles
+      summary: List who has a profile
+      description: Requires scope `necsora-identity:read`, or being in identity's `admin` group.
+      operationId: listProfileAssignments
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: profile_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 26
+          - type: 'null'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileAssignmentPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /v1/usage:
     get:
       tags:
@@ -2502,6 +2989,10 @@ components:
           anyOf:
           - type: string
           - type: 'null'
+        profileId:
+          anyOf:
+          - type: string
+          - type: 'null'
       type: object
       required:
       - via
@@ -2586,6 +3077,119 @@ components:
       required:
       - permissions
       - roles
+    ProfileCreate:
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+        validFrom:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          description: Defaults to today (UTC)
+        validTo:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          description: 'Last day; none: never expires'
+      type: object
+      required:
+      - name
+    ProfileOut:
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+        roleIds:
+          items:
+            type: string
+          type: array
+        createdAt:
+          type: string
+          format: date-time
+      type: object
+      required:
+      - id
+      - name
+      - validFrom
+      - validTo
+      - roleIds
+      - createdAt
+    ProfilePage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ProfileOut'
+          type: array
+        nextCursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      type: object
+      required:
+      - items
+    ProfileUpdate:
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          description: '`null` removes the end'
+      type: object
+    ProfileAssignmentOut:
+      properties:
+        profileId:
+          type: string
+        subjectId:
+          type: string
+        subjectType:
+          type: string
+          enum:
+          - user
+          - agent
+          - group
+        assignedAt:
+          type: string
+          format: date-time
+      type: object
+      required:
+      - profileId
+      - subjectId
+      - subjectType
+      - assignedAt
+    ProfileAssignmentPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ProfileAssignmentOut'
+          type: array
+        nextCursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      type: object
+      required:
+      - items
   responses:
     BadRequest:
       description: Malformed request body

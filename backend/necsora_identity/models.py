@@ -204,3 +204,48 @@ class RoleAssignment(Base):
     customer_id: Mapped[str] = mapped_column(String(64))
     tenant_id: Mapped[str] = mapped_column(String(64))
     assigned_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
+class Profile(Base):
+    """A set of roles, valid from a day to an optional last day."""
+
+    __tablename__ = "profiles"
+    __table_args__ = (
+        UniqueConstraint("customer_id", "tenant_id", "name_key", name="uq_profile_name"),
+        Index("ix_profiles_tenant", "customer_id", "tenant_id", "id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(26), primary_key=True)
+    customer_id: Mapped[str] = mapped_column(String(64))
+    tenant_id: Mapped[str] = mapped_column(String(64))
+    name: Mapped[str] = mapped_column(String(100))
+    name_key: Mapped[str] = mapped_column(String(300))  # name, case-folded
+    valid_from: Mapped[date] = mapped_column(Date)
+    valid_to: Mapped[date | None] = mapped_column(Date)  # included
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
+class ProfileRole(Base):
+    __tablename__ = "profile_roles"
+    __table_args__ = (Index("ix_profile_roles_role", "role_id"),)
+
+    profile_id: Mapped[str] = mapped_column(ForeignKey("profiles.id"), primary_key=True)
+    role_id: Mapped[str] = mapped_column(ForeignKey("roles.id"), primary_key=True)
+    customer_id: Mapped[str] = mapped_column(String(64))
+    tenant_id: Mapped[str] = mapped_column(String(64))
+
+
+class ProfileAssignment(Base):
+    """A profile given to a user, an agent or a group."""
+
+    __tablename__ = "profile_assignments"
+    __table_args__ = (
+        Index("ix_profile_assignments_subject", "customer_id", "tenant_id", "subject_id"),
+    )
+
+    profile_id: Mapped[str] = mapped_column(ForeignKey("profiles.id"), primary_key=True)
+    subject_id: Mapped[str] = mapped_column(String(26), primary_key=True)
+    subject_type: Mapped[str] = mapped_column(String(5))  # user, agent or group
+    customer_id: Mapped[str] = mapped_column(String(64))
+    tenant_id: Mapped[str] = mapped_column(String(64))
+    assigned_at: Mapped[datetime] = mapped_column(UTCDateTime())

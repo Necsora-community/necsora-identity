@@ -16,16 +16,16 @@ description: "Task list for profiles"
 
 ## Phase 1: Setup
 
-- [ ] T001 Confirm that specs 001, 003 and 004 are implemented (`backend/necsora_identity/permissions.py`, the administration dependencies of `backend/necsora_identity/api/common.py`, migration `0009` applied) and that `make test && make lint` are green; stop if not
+- [X] T001 Confirm that specs 001, 003 and 004 are implemented (`backend/necsora_identity/permissions.py`, the administration dependencies of `backend/necsora_identity/api/common.py`, migration `0009` applied) and that `make test && make lint` are green; stop if not
 
 ---
 
 ## Phase 2: Foundational (blocks all stories)
 
-- [ ] T002 Add to `backend/necsora_identity/models.py`, each keyed also by `customer_id`, `tenant_id`: `profiles` (`id` ULID, `name` String(100), `name_key` String(300) "unique", `valid_from` Date, `valid_to` Date optional, `created_at`); `profile_roles` (`profile_id`, `role_id`; key both); `profile_assignments` (`profile_id`, `subject_id` String(26), `subject_type` "`user`, `agent` or `group`", `assigned_at`; "key `profile_id, subject_id`; index on `subject_id`")
-- [ ] T003 Add `backend/necsora_identity/migrations/versions/0010_profiles.py` (down_revision `0009`, with downgrade) and expect the three tables and version `0010` in `backend/tests/test_migrations.py`
-- [ ] T004 Create `backend/necsora_identity/api/profiles.py` with a router under `/tenants/{tenantId}`, included in `backend/necsora_identity/main.py` behind `installation.require`, using the group and role administration dependencies of `api/common.py`
-- [ ] T005 In `backend/necsora_identity/installation.py` purge the three tables before the roles
+- [X] T002 Add to `backend/necsora_identity/models.py`, each keyed also by `customer_id`, `tenant_id`: `profiles` (`id` ULID, `name` String(100), `name_key` String(300) "unique", `valid_from` Date, `valid_to` Date optional, `created_at`); `profile_roles` (`profile_id`, `role_id`; key both); `profile_assignments` (`profile_id`, `subject_id` String(26), `subject_type` "`user`, `agent` or `group`", `assigned_at`; "key `profile_id, subject_id`; index on `subject_id`")
+- [X] T003 Add `backend/necsora_identity/migrations/versions/0010_profiles.py` (down_revision `0009`, with downgrade) and expect the three tables and version `0010` in `backend/tests/test_migrations.py`
+- [X] T004 Create `backend/necsora_identity/api/profiles.py` with a router under `/tenants/{tenantId}`, included in `backend/necsora_identity/main.py` behind `installation.require`, using the group and role administration dependencies of `api/common.py`
+- [X] T005 In `backend/necsora_identity/installation.py` purge the three tables before the roles
 
 **Checkpoint**: migrations apply, existing tests pass.
 
@@ -39,22 +39,22 @@ description: "Task list for profiles"
 
 ### Tests (write first, see them fail)
 
-- [ ] T006 [P] [US1] Create `backend/tests/test_profiles.py`: create (`validFrom` defaults to today); name of 0 or 101 characters is 422, used name in another case 409; end before start is 422; add roles and assign to a user, an agent and a group, safe to repeat; deactivated user or revoked agent is 409; other tenant or customer is 404; permissions of all roles, through a group too, with `profileId` in the source; expired or future profile grants nothing, a role also assigned directly still counts; a profile valid only today is valid; an agent stays within its scopes; identity `admin` members can administer
-- [ ] T007 [P] [US1] In `backend/tests/test_events.py` cover `profile.created`, `profile.updated` for roles, `profile.assigned`, `profile.unassigned` (also on deactivation, revocation, group deletion), none on repeated requests
-- [ ] T008 [P] [US1] In `backend/tests/test_mcp.py` add `createProfile`, `listProfiles`, `getProfile`, `addProfileRole`, `assignProfile`, `unassignProfile`, `listProfileAssignments` to the expected tools
-- [ ] T009 [P] [US1] In `backend/tests/test_installation.py` check that purge removes only that tenant's profiles
+- [X] T006 [P] [US1] Create `backend/tests/test_profiles.py`: create (`validFrom` defaults to today); name of 0 or 101 characters is 422, used name in another case 409; end before start is 422; add roles and assign to a user, an agent and a group, safe to repeat; deactivated user or revoked agent is 409; other tenant or customer is 404; permissions of all roles, through a group too, with `profileId` in the source; expired or future profile grants nothing, a role also assigned directly still counts; a profile valid only today is valid; an agent stays within its scopes; identity `admin` members can administer
+- [X] T007 [P] [US1] In `backend/tests/test_events.py` cover `profile.created`, `profile.updated` for roles, `profile.assigned`, `profile.unassigned` (also on deactivation, revocation, group deletion), none on repeated requests
+- [X] T008 [P] [US1] In `backend/tests/test_mcp.py` add `createProfile`, `listProfiles`, `getProfile`, `addProfileRole`, `assignProfile`, `unassignProfile`, `listProfileAssignments` to the expected tools
+- [X] T009 [P] [US1] In `backend/tests/test_installation.py` check that purge removes only that tenant's profiles
 
 ### Contracts
 
-- [ ] T010 [P] [US1] Add those seven operations to `api/openapi.yaml` as in `specs/005-role-profiles/contracts/api.md`, and `profileId` (string or null) to the permission source
-- [ ] T011 [P] [US1] Add `events/profile.created.json`, `profile.updated.json` (`profileId`, `name`, `validFrom`, `validTo` nullable, `roleIds`), `profile.assigned.json`, `profile.unassigned.json` (`profileId`, `subjectId`, `subjectType`), and declare them in `events/asyncapi.yaml` and `component.yaml`
+- [X] T010 [P] [US1] Add those seven operations to `api/openapi.yaml` as in `specs/005-role-profiles/contracts/api.md`, and `profileId` (string or null) to the permission source
+- [X] T011 [P] [US1] Add `events/profile.created.json`, `profile.updated.json` (`profileId`, `name`, `validFrom`, `validTo` nullable, `roleIds`), `profile.assigned.json`, `profile.unassigned.json` (`profileId`, `subjectId`, `subjectType`), and declare them in `events/asyncapi.yaml` and `component.yaml`
 
 ### Implementation
 
-- [ ] T012 [US1] In `backend/necsora_identity/api/profiles.py` implement `createProfile`, `listProfiles` (expired included), `getProfile`, `addProfileRole` (role of the same tenant)
-- [ ] T013 [US1] In `backend/necsora_identity/api/profiles.py` implement `assignProfile`, `unassignProfile`, `listProfileAssignments`, locking a user or agent row before assigning
-- [ ] T014 [US1] In `backend/necsora_identity/permissions.py` add the roles of valid profiles ("`valid_from <= D` and (`valid_to` is empty or `D <= valid_to`)") assigned to the subject or its valid groups, with `profileId` in the source, each permission once
-- [ ] T015 [US1] In `backend/necsora_identity/api/identity.py` (deactivation, revocation) and `backend/necsora_identity/api/groups.py` (deletion) drop the subject's profile assignments, publishing `profile.unassigned`
+- [X] T012 [US1] In `backend/necsora_identity/api/profiles.py` implement `createProfile`, `listProfiles` (expired included), `getProfile`, `addProfileRole` (role of the same tenant)
+- [X] T013 [US1] In `backend/necsora_identity/api/profiles.py` implement `assignProfile`, `unassignProfile`, `listProfileAssignments`, locking a user or agent row before assigning
+- [X] T014 [US1] In `backend/necsora_identity/permissions.py` add the roles of valid profiles ("`valid_from <= D` and (`valid_to` is empty or `D <= valid_to`)") assigned to the subject or its valid groups, with `profileId` in the source, each permission once
+- [X] T015 [US1] In `backend/necsora_identity/api/identity.py` (deactivation, revocation) and `backend/necsora_identity/api/groups.py` (deletion) drop the subject's profile assignments, publishing `profile.unassigned`
 
 **Checkpoint**: US1 works; `make test` is green.
 
@@ -66,12 +66,12 @@ description: "Task list for profiles"
 
 **Independent test**: remove a role from an assigned profile and check again.
 
-- [ ] T016 [P] [US2] In `backend/tests/test_profiles.py` cover: adding or removing a role applies to the next check; a role also direct stays; rename and date changes, `"validTo": null`; delete drops assignments and keeps roles; deleting a role takes it out of profiles
-- [ ] T017 [P] [US2] In `backend/tests/test_events.py` cover `profile.updated` (also when a role is deleted) and `profile.deleted`
-- [ ] T018 [P] [US2] Add `updateProfile`, `deleteProfile`, `removeProfileRole` to `api/openapi.yaml` and to the expected tools in `backend/tests/test_mcp.py`
-- [ ] T019 [P] [US2] Add `events/profile.deleted.json` (`profileId`) and declare it in `events/asyncapi.yaml` and `component.yaml`
-- [ ] T020 [US2] In `backend/necsora_identity/api/profiles.py` implement `updateProfile`, `deleteProfile`, `removeProfileRole`
-- [ ] T021 [US2] In `backend/necsora_identity/api/roles.py` and `backend/necsora_identity/permissions.py` (module setup), when a role is deleted take it out of every profile and publish `profile.updated`
+- [X] T016 [P] [US2] In `backend/tests/test_profiles.py` cover: adding or removing a role applies to the next check; a role also direct stays; rename and date changes, `"validTo": null`; delete drops assignments and keeps roles; deleting a role takes it out of profiles
+- [X] T017 [P] [US2] In `backend/tests/test_events.py` cover `profile.updated` (also when a role is deleted) and `profile.deleted`
+- [X] T018 [P] [US2] Add `updateProfile`, `deleteProfile`, `removeProfileRole` to `api/openapi.yaml` and to the expected tools in `backend/tests/test_mcp.py`
+- [X] T019 [P] [US2] Add `events/profile.deleted.json` (`profileId`) and declare it in `events/asyncapi.yaml` and `component.yaml`
+- [X] T020 [US2] In `backend/necsora_identity/api/profiles.py` implement `updateProfile`, `deleteProfile`, `removeProfileRole`
+- [X] T021 [US2] In `backend/necsora_identity/api/roles.py` and `backend/necsora_identity/permissions.py` (module setup), when a role is deleted take it out of every profile and publish `profile.updated`
 
 **Checkpoint**: both stories work.
 
@@ -79,9 +79,9 @@ description: "Task list for profiles"
 
 ## Phase 5: Polish
 
-- [ ] T022 [P] Document profiles in `README.md` and `component.yaml` (`agent.summary`)
-- [ ] T023 Release the next minor version: `backend/pyproject.toml`, `component.yaml`, `api/openapi.yaml`, `events/asyncapi.yaml`, `README.md`, `CHANGELOG.md`
-- [ ] T024 Run `make test`, `make lint` and the scenarios of `specs/005-role-profiles/quickstart.md`
+- [X] T022 [P] Document profiles in `README.md` and `component.yaml` (`agent.summary`)
+- [X] T023 Release the next minor version: `backend/pyproject.toml`, `component.yaml`, `api/openapi.yaml`, `events/asyncapi.yaml`, `README.md`, `CHANGELOG.md`
+- [X] T024 Run `make test`, `make lint` and the scenarios of `specs/005-role-profiles/quickstart.md`
 - [ ] T025 On PostgreSQL, measure one permission check for a subject with 20 profiles of 10 roles (goal: p95 under 200 ms) and record it in `specs/005-role-profiles/quickstart.md`
 
 ---

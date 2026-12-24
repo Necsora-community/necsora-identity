@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "profile.created data",
+  "type": "object",
+  "required": [
+    "profileId",
+    "name",
+    "validFrom",
+    "validTo",
+    "roleIds"
+  ],
+  "properties": {
+    "profileId": {
+      "type": "string",
+      "description": "ULID of the profile"
+    },
+    "name": {
+      "type": "string"
+    },
+    "validFrom": {
+      "type": "string",
+      "format": "date"
+    },
+    "validTo": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "roleIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false
+}

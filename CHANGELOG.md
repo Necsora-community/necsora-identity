@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.9.0] - 2026-12-24
+
+### Added
+- Profiles (migration `0010`): sets of roles with a validity start date and an optional end date, assigned to users, agents and groups
+- Events `profile.created`, `profile.updated`, `profile.deleted`, `profile.assigned`, `profile.unassigned`
+- A permission source has `profileId`
+
+### Changed
+- Deleting a role takes it out of every profile; deactivating a user, revoking an agent and deleting a group also drop their profile assignments
+
 ## [0.8.0] - 2026-12-24
 
 ### Added

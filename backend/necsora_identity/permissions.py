@@ -15,7 +15,7 @@ from necsora_core.events import EventBus
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import COMPONENT, groups
+from . import COMPONENT, groups, profiles
 from .api.common import in_tenant, now
 from .models import AgentClient, Permission, Role, RoleAssignment, RolePermission
 from .modules import free_name
@@ -42,6 +42,7 @@ class Source:
     role_id: str | None
     via: str  # "direct", "group" or "admin-group"
     group_id: str | None = None
+    profile_id: str | None = None
 
 
 # ---- Roles --------------------------------------------------------------------------------
@@ -137,7 +138,9 @@ def new_role(session: Session, tenant: Tenant, name: str, module: str = "") -> R
 
 
 def delete_role(session: Session, bus: EventBus, tenant: Tenant, role: Role) -> None:
-    """Delete a role and its assignments. Only the deletion of the role is published."""
+    """Delete a role and its assignments, and take it out of every profile. Of the assignments,
+    nothing is published."""
+    profiles.remove_role_everywhere(session, bus, tenant, role.id)
     session.execute(delete(RoleAssignment).where(RoleAssignment.role_id == role.id))
     session.execute(delete(RolePermission).where(RolePermission.role_id == role.id))
     if session.execute(delete(Role).where(Role.id == role.id)).rowcount:
@@ -216,23 +219,10 @@ def _withdraw(session: Session, bus: EventBus, tenant: Tenant, role: Role) -> No
 # ---- Assignments --------------------------------------------------------------------------
 
 
-def find_subject(
-    session: Session, tenant: Tenant, subject_id: str, *, lock: bool = False
-) -> tuple[str, object]:
-    """The user, agent or group of the tenant with this id, and which of the three it is."""
-    try:
-        return groups.find_member(session, tenant, subject_id, lock=lock)
-    except NotFound:
-        try:
-            return "group", groups.get_group(session, tenant, subject_id, lock=lock)
-        except NotFound:
-            raise NotFound(f"Subject {subject_id} does not exist") from None
-
-
 def assign(
     session: Session, bus: EventBus, tenant: Tenant, role: Role, subject_id: str
 ) -> RoleAssignment:
-    subject_type, subject = find_subject(session, tenant, subject_id, lock=True)
+    subject_type, subject = groups.find_subject(session, tenant, subject_id, lock=True)
     if subject_type != "group" and subject.status != "active":
         raise Conflict("Only an active user or agent can be given a role")
     if existing := session.get(RoleAssignment, (role.id, subject_id)):
@@ -251,7 +241,7 @@ def assign(
 
 
 def unassign(session: Session, bus: EventBus, tenant: Tenant, role: Role, subject_id: str) -> None:
-    find_subject(session, tenant, subject_id)
+    groups.find_subject(session, tenant, subject_id)
     assignment = session.get(RoleAssignment, (role.id, subject_id))
     if assignment is None:
         return
@@ -265,7 +255,8 @@ def unassign(session: Session, bus: EventBus, tenant: Tenant, role: Role, subjec
 
 
 def unassign_all(session: Session, bus: EventBus, tenant: Tenant, subject_id: str) -> None:
-    """For a deactivated user, a revoked agent or a deleted group."""
+    """For a deactivated user, a revoked agent or a deleted group: roles and profiles."""
+    profiles.unassign_all(session, bus, tenant, subject_id)
     query = select(RoleAssignment).where(
         in_tenant(RoleAssignment, tenant), RoleAssignment.subject_id == subject_id
     )
@@ -292,19 +283,26 @@ def _checked_subject(session: Session, tenant: Tenant, subject_id: str):
         raise NotFound(f"User or agent {subject_id} does not exist") from None
 
 
+def _source_order(source: Source) -> tuple[str, str, str, str]:
+    return (source.via, source.role_id or "", source.group_id or "", source.profile_id or "")
+
+
 def role_sources(
     session: Session, tenant: Tenant, subject_id: str, group_ids: list[str]
 ) -> list[Source]:
-    """The roles of a user or agent: its own and those of ``group_ids``."""
+    """The roles of a user or agent: given to it or to one of ``group_ids``, alone or in a
+    profile valid today."""
+    holders = [subject_id, *group_ids]
     query = select(RoleAssignment).where(
-        in_tenant(RoleAssignment, tenant),
-        RoleAssignment.subject_id.in_([subject_id, *group_ids]),
+        in_tenant(RoleAssignment, tenant), RoleAssignment.subject_id.in_(holders)
     )
+    given = [(a.subject_id, None, a.role_id) for a in session.scalars(query)]
+    given += profiles.valid_roles(session, tenant, holders, now().date())
     return [
-        Source(a.role_id, "direct")
-        if a.subject_id == subject_id
-        else Source(a.role_id, "group", a.subject_id)
-        for a in session.scalars(query)
+        Source(role_id, "direct", None, profile_id)
+        if holder == subject_id
+        else Source(role_id, "group", holder, profile_id)
+        for holder, profile_id, role_id in given
     ]
 
 
@@ -335,7 +333,4 @@ def effective(session: Session, tenant: Tenant, subject_id: str) -> dict[Ref, li
         if isinstance(subject, AgentClient) and scopes[ref] not in subject.scopes:
             continue
         out.setdefault(ref, set()).add(source)
-    return {
-        ref: sorted(found, key=lambda s: (s.via, s.role_id or "", s.group_id or ""))
-        for ref, found in sorted(out.items())
-    }
+    return {ref: sorted(found, key=_source_order) for ref, found in sorted(out.items())}

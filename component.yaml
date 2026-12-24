@@ -2,7 +2,7 @@ apiVersion: necsora.com/v0
 kind: Component
 metadata:
   name: necsora-identity
-  version: 0.8.0
+  version: 0.9.0
   description: "Users, roles and agent clients per tenant, linked to an external identity provider"
   license: AGPL-3.0-only
   repository: https://github.com/Necsora-community/necsora-identity
@@ -10,7 +10,7 @@ metadata:
   maturity: experimental
 
 runtime:
-  image: ghcr.io/necsora-community/necsora-identity:0.8.0
+  image: ghcr.io/necsora-community/necsora-identity:0.9.0
   port: 8080
 
 provides:
@@ -60,6 +60,21 @@ provides:
     - type: com.necsora.necsora-identity.role.unassigned
       schema: ./events/role.unassigned.json
       description: "A role was taken away: on request, deactivation, revocation or group deletion"
+    - type: com.necsora.necsora-identity.profile.created
+      schema: ./events/profile.created.json
+      description: "A profile was created"
+    - type: com.necsora.necsora-identity.profile.updated
+      schema: ./events/profile.updated.json
+      description: "The name, the validity or the roles of a profile changed"
+    - type: com.necsora.necsora-identity.profile.deleted
+      schema: ./events/profile.deleted.json
+      description: "A profile was deleted, with its assignments"
+    - type: com.necsora.necsora-identity.profile.assigned
+      schema: ./events/profile.assigned.json
+      description: "A profile was given to a user, an agent or a group"
+    - type: com.necsora.necsora-identity.profile.unassigned
+      schema: ./events/profile.unassigned.json
+      description: "A profile was taken away: on request, deactivation, revocation or group deletion"
   mcp:
     enabled: true
     path: /mcp
@@ -88,7 +103,7 @@ agent:
   summary: >
     Use this component to find out who exists in a tenant and what they may do: users, the
     agents that act for them, each with an accountable owner and a fixed list of scopes, groups
-    and roles. A role is a set of permissions (run a function, or see a type of data, that a
+    and roles, and profiles: sets of roles, valid between two days. A role is a set of permissions (run a function, or see a type of data, that a
     module declared) assigned to users, agents and groups; checkPermission answers whether
     someone has one, listSubjectPermissions says which they have and why. Without a role the
     answer is no, and an agent also needs the matching scope. Groups are sets of users and agents of a

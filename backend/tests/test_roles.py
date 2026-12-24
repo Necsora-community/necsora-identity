@@ -292,11 +292,11 @@ def test_permissions_of_a_subject_with_their_sources(roles, make):
     invoices, issue = response.json()["items"]
     assert invoices == {
         **INVOICES,
-        "sources": [{"roleId": through, "via": "group", "groupId": group}],
+        "sources": [{"roleId": through, "via": "group", "groupId": group, "profileId": None}],
     }
     assert issue["sources"] == [
-        {"roleId": direct, "via": "direct", "groupId": None},
-        {"roleId": through, "via": "group", "groupId": group},
+        {"roleId": direct, "via": "direct", "groupId": None, "profileId": None},
+        {"roleId": through, "via": "group", "groupId": group, "profileId": None},
     ]
     first = roles.permissions_of(user, limit=1).json()
     rest = roles.permissions_of(user, cursor=first["nextCursor"]).json()
