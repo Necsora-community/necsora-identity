@@ -2,7 +2,7 @@
 
 Users, roles and agent clients per tenant, linked to an external identity provider
 
-> Status: `experimental` (v0.10). A [Necsora](https://necsora.com) component, generated from [component-template](https://github.com/Necsora-community/component-template).
+> Status: `experimental` (v0.11). A [Necsora](https://necsora.com) component, generated from [component-template](https://github.com/Necsora-community/component-template).
 
 ## Quickstart
 
@@ -29,6 +29,8 @@ The directory of the people and agents of an application, and what each may do: 
 
 Everything lives in an **application tenant**, which the calling application chooses and passes in the path (`/v1/tenants/fit-point/users`). A tenant needs no setup: it exists as soon as something is stored under it. Data is keyed by the customer tenant of the token (`tid`, which the caller cannot choose) **and** the tenant of the path, so the same `fit-point` under two customers is two unrelated tenants. This component does not sign anyone in and does not issue tokens.
 
+- A signed-in person registers themselves with `registerCurrentUser`: identifier, email and name come from their token (`sub`, `email`, `email_verified`, `name`), never from the request. A user already created with that email is linked, not duplicated.
+- A new user joins the group `users`, when the tenant has it.
 - Emails are lower-cased and unique **within a tenant**, and so are external subjects; the same person can exist in several tenants.
 - A **role** is a set of permissions, assigned to users, agents and groups. A **permission** is to run a function, or to see a type of data, that a module declared in the tenant. Someone has the permissions of their own roles and of the roles of their groups valid today; `checkPermission` answers for one, `listSubjectPermissions` says where each comes from. Without a role granting it, a permission is denied. An agent also needs, among its scopes, the one the module declared for the permission. Nothing is cached: a change applies from the next check. This component answers; enforcing the answer is up to whoever runs the function.
 - A group can **inherit** from another of the same tenant: if A inherits from B, the members of A are members of B, with its roles and profiles, and not the other way round. Inheritance is transitive, has no cycles and at most 10 levels. It passes only through groups valid today; a group that is not valid still lists who reaches it. A membership says whether it is `direct` and from which groups it comes (`viaGroupIds`); an inherited one is removed where it was added.
@@ -48,6 +50,7 @@ The contract is [`api/openapi.yaml`](api/openapi.yaml) and is the source of trut
 | Operation | Method and path | Scope |
 |---|---|---|
 | `createUser` | `POST /v1/tenants/{tenantId}/users` | admin |
+| `registerCurrentUser` | `PUT /v1/tenants/{tenantId}/me` | read, own token with a verified email |
 | `listUsers` | `GET /v1/tenants/{tenantId}/users?email=&externalSubject=&status=` | read |
 | `getUser` | `GET /v1/tenants/{tenantId}/users/{userId}` | read |
 | `updateUser` | `PATCH /v1/tenants/{tenantId}/users/{userId}` | admin |
@@ -88,7 +91,7 @@ Lists use cursor pagination (`limit`, `cursor`, `nextCursor`). Errors follow Pro
 
 A module of an application that needs identity:
 
-1. declares `requires={"necsora-identity": "^0.10"}` (also `requires.components` in its manifest);
+1. declares `requires={"necsora-identity": "^0.11"}` (also `requires.components` in its manifest);
 2. in `on_install`, which also runs on upgrade and reinstall, calls `setUpModuleGroups` with the full list of its groups in that tenant, and `setUpModulePermissions` with its functions, types of data (each with the scope an agent needs) and predefined roles; a failure aborts its installation;
 3. in `on_uninstall` and `on_purge`, calls `removeModuleGroups` and `removeModulePermissions`.
 
@@ -183,7 +186,7 @@ It installs [Spec Kit](https://github.com/github/spec-kit) and the [TDD extensio
 ```yaml
 components:
   - name: necsora-identity
-    version: ^0.10
+    version: ^0.11
 ```
 
 ## Keeping up with the template

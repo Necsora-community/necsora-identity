@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.11.0] - 2026-12-24
+
+### Added
+- `registerCurrentUser` (`PUT /v1/tenants/{tenantId}/me`): the signed-in person becomes a user, or is linked to the one with their verified email
+
+### Changed
+- A new user joins the group `users`, when the tenant has it
+
 ## [0.10.0] - 2026-12-24
 
 ### Added

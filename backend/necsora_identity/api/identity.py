@@ -11,20 +11,24 @@ token to a person.
 """
 
 import logging
+import re
 from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
-from necsora_core import Conflict, NotFound, Tenant, TenantDep, new_ulid
+from necsora_core import Conflict, NotFound, Principal, Problem, Tenant, TenantDep, new_ulid
 from necsora_core.events import EventBus
 from pydantic import Field, StringConstraints, field_validator
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..groups import remove_from_all_groups
-from ..models import AgentClient, User
+from ..groups import add_member, remove_from_all_groups
+from ..models import AgentClient, Group, User
+from ..modules import module_groups, set_up_groups
 from ..permissions import unassign_all
 from .common import (
+    COMPONENT,
     EVENT,
     BusDep,
     CamelModel,
@@ -156,6 +160,56 @@ def _require_unique(session: Session, tenant: Tenant, *, email=None, subject=Non
             raise Conflict("That external subject is already used in this tenant")
 
 
+def _verified_email(principal: Principal) -> str:
+    """The token's email, only if the identity provider says it verified it."""
+    email = str(principal.claims.get("email") or "").strip().lower()
+    verified = principal.claims.get("email_verified") in (True, "true")
+    if not verified or len(email) > 320 or not re.match(EMAIL_PATTERN, email):
+        raise Conflict("The token carries no verified email")
+    return email
+
+
+def _add_user(
+    session: Session,
+    bus: EventBus,
+    tenant: Tenant,
+    email: str,
+    display_name: str,
+    external_subject: str | None,
+) -> User:
+    """A new active user, in the group `users` when the tenant has it. Nothing is committed
+    here."""
+    user = User(
+        id=new_ulid(),
+        customer_id=tenant.customer_id,
+        tenant_id=tenant.id,
+        email=email,
+        display_name=display_name,
+        external_subject=external_subject,
+        status="active",
+        created_at=now(),
+    )
+    session.add(user)
+    bus.publish(
+        session,
+        USER_CREATED,
+        {"userId": user.id, "email": user.email, "displayName": user.display_name},
+        subject=user.id,
+        customer_id=tenant.customer_id,
+        tenant_id=tenant.id,
+    )
+    session.flush()
+    if users := _users_group(session, tenant):
+        add_member(session, bus, tenant, users, user.id)
+    return user
+
+
+def _users_group(session: Session, tenant: Tenant) -> Group | None:
+    return next(
+        (g for g in module_groups(session, tenant, COMPONENT) if g.name_key == "users"), None
+    )
+
+
 # ---- Users --------------------------------------------------------------------------------
 
 
@@ -171,34 +225,62 @@ def create_user(
     body: UserCreate, principal: CanAdmin, tenant: TenantDep, session: SessionDep, bus: BusDep
 ) -> User:
     """Requires scope `necsora-identity:admin`. Email and external subject are unique within
-    the tenant; the same person can exist in several tenants."""
+    the tenant; the same person can exist in several tenants. The new user joins the group
+    `users`, when the tenant has it."""
     _require_unique(session, tenant, email=body.email, subject=body.external_subject)
-    user = User(
-        id=new_ulid(),
-        customer_id=tenant.customer_id,
-        tenant_id=tenant.id,
-        email=body.email,
-        display_name=body.display_name,
-        external_subject=body.external_subject,
-        status="active",
-        created_at=now(),
-    )
-    session.add(user)
-    bus.publish(
-        session,
-        USER_CREATED,
-        {
-            "userId": user.id,
-            "email": user.email,
-            "displayName": user.display_name,
-        },
-        subject=user.id,
-        customer_id=tenant.customer_id,
-        tenant_id=tenant.id,
-    )
+    user = _add_user(session, bus, tenant, body.email, body.display_name, body.external_subject)
     session.commit()
     logger.info("User created", extra={"userId": user.id})
     return user
+
+
+@router.put(
+    "/me",
+    response_model=UserOut,
+    operation_id="registerCurrentUser",
+    summary="Register the signed-in person as a user of the tenant",
+    tags=["users"],
+)
+def register_current_user(
+    principal: CanRead, tenant: TenantDep, session: SessionDep, bus: BusDep
+) -> User:
+    """Requires scope `necsora-identity:read`, and a token of the person (not of an agent) with
+    the claims `email`, `email_verified` and optionally `name`. Safe to repeat.
+
+    The user whose external subject is the token's `sub` is returned as it is, even when
+    deactivated. Otherwise the user with that email, if not linked yet, is linked to the `sub`.
+    Otherwise a user is created. Either way the person joins the group `users`; the default
+    groups `admin` and `users` are created if the tenant has none."""
+    if principal.actor is not None:
+        raise Problem(403, "forbidden", "Not allowed", "Only a person can register themselves")
+    subject = principal.subject
+    for attempt in range(2):
+        user = session.scalar(
+            select(User).where(in_tenant(User, tenant), User.external_subject == subject)
+        )
+        if user is not None:
+            return user
+        email = _verified_email(principal)
+        user = session.scalar(select(User).where(in_tenant(User, tenant), User.email == email))
+        try:
+            if _users_group(session, tenant) is None:
+                set_up_groups(session, bus, tenant, COMPONENT, [])  # admin and users
+            if user is None:
+                name = str(principal.claims.get("name") or "").strip() or email
+                user = _add_user(session, bus, tenant, email, name[:200], subject)
+            elif user.external_subject is None:
+                if user.status == "active":
+                    user.external_subject = subject
+                    add_member(session, bus, tenant, _users_group(session, tenant), user.id)
+            else:
+                raise Conflict("That email belongs to a user linked to another account")
+            session.commit()
+            return user
+        except IntegrityError:  # another request of the same person got there first
+            session.rollback()
+            if attempt:
+                raise
+    raise AssertionError("unreachable")
 
 
 @router.get(

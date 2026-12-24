@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: necsora-identity
-  version: 0.10.0
+  version: 0.11.0
   description: Organizations, users, roles and agent clients of a Necsora installation, linked to an external identity
     provider
   license:
@@ -29,6 +29,50 @@ tags:
 - name: usage
   description: The caller's own usage, hour by hour
 paths:
+  /v1/tenants/{tenantId}/me:
+    put:
+      tags:
+      - users
+      summary: Register the signed-in person as a user of the tenant
+      description: 'Requires scope `necsora-identity:read`, and a token of the person (not of an
+        agent) with the claims `email`, `email_verified` and optionally `name`. Safe to repeat.
+
+
+        The user whose external subject is the token''s `sub` is returned as it is, even when
+        deactivated. Otherwise the user with that email, if not linked yet, is linked to the
+        `sub`. Otherwise a user is created. Either way the person joins the group `users`; the default
+        groups `admin` and `users` are created if the tenant has none.'
+      operationId: registerCurrentUser
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserOut'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /v1/tenants/{tenantId}/users:
     post:
       tags:
@@ -36,7 +80,8 @@ paths:
       summary: Create a user in a tenant
       description: 'Requires scope `necsora-identity:admin`. Email and external subject are unique within
 
-        the tenant; the same person can exist in several tenants.'
+        the tenant; the same person can exist in several tenants. The new user joins the group
+        `users`, when the tenant has it.'
       operationId: createUser
       security:
       - HTTPBearer: []
