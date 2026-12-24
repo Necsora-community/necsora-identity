@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.10.0] - 2026-12-24
+
+### Added
+- Group inheritance (migration `0011`): `addInheritedGroup`, `removeInheritedGroup`, `listInheritedGroups`, `listInheritingGroups`; no cycles, at most 10 levels
+- Events `group-inheritance.created` and `group-inheritance.deleted`
+- Members of a group and groups of a member have `direct` and `viaGroupIds`; inherited members get the roles, profiles and `admin` rights of the group
+
+### Changed
+- `removeGroupMember` answers 409 for a member who is only inherited
+
 ## [0.9.0] - 2026-12-24
 
 ### Added

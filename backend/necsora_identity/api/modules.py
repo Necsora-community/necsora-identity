@@ -6,11 +6,12 @@ Only modules call these, with the setup scope; tenant administrators cannot.
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Response
-from necsora_core import Conflict, Principal, Problem, TenantDep, require_scopes
+from necsora_core import Conflict, Principal, Problem, Tenant, TenantDep, require_scopes
 from pydantic import Field
 from sqlalchemy.exc import IntegrityError
 
 from .. import COMPONENT, modules
+from ..db import lock_tenant
 from .common import BusDep, CamelModel, SessionDep
 from .groups import GroupOut, Name
 
@@ -63,7 +64,7 @@ def set_up_module_groups(
     def work() -> list:
         return modules.set_up_groups(session, bus, tenant, module, body.groups)
 
-    rows = run_setup(session, work)
+    rows = run_setup(session, tenant, work)
     return ModuleGroups(items=[GroupOut.model_validate(r) for r in rows])
 
 
@@ -84,15 +85,16 @@ def remove_module_groups(
     """Requires scope `necsora-identity:setup`. The groups become ordinary and keep their
     members. Safe to repeat."""
     check_other_module(module)
-    run_setup(session, lambda: modules.remove_groups(session, bus, tenant, module))
+    run_setup(session, tenant, lambda: modules.remove_groups(session, bus, tenant, module))
     return Response(status_code=204)
 
 
-def run_setup(session, work):
-    """Run and commit ``work``. If another call changed the same things in the meantime, a
-    unique constraint fails: run it again, on what is there now."""
+def run_setup(session, tenant: Tenant, work):
+    """Run and commit ``work``, one setup of the tenant at a time. If another call changed the
+    same things in the meantime, a unique constraint fails: run it again, on what is there now."""
     for _ in range(3):
         try:
+            lock_tenant(session, tenant.customer_id, tenant.id)
             result = work()
             session.commit()
             return result

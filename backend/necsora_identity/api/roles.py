@@ -507,6 +507,7 @@ def set_up_module_permissions(
     declared, roles = _declarations(body)
     rows = run_setup(
         session,
+        tenant,
         lambda: permissions.set_up_module(session, bus, tenant, module, declared, roles),
     )
     return ModulePermissions(
@@ -532,5 +533,5 @@ def remove_module_permissions(
     """Requires scope `necsora-identity:setup`. Predefined roles become ordinary and keep their
     assignments. Safe to repeat."""
     check_other_module(module)
-    run_setup(session, lambda: permissions.remove_module(session, bus, tenant, module))
+    run_setup(session, tenant, lambda: permissions.remove_module(session, bus, tenant, module))
     return Response(status_code=204)

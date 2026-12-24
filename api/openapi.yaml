@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: necsora-identity
-  version: 0.9.0
+  version: 0.10.0
   description: Organizations, users, roles and agent clients of a Necsora installation, linked to an external identity
     provider
   license:
@@ -839,9 +839,9 @@ paths:
       tags:
       - groups
       summary: List the members of a group
-      description: 'Requires scope `necsora-identity:read`, or being in identity''s `admin` group. All members,
+      description: 'Requires scope `necsora-identity:read`, or being in identity''s `admin` group. Direct and
 
-        whether the group is valid or not.'
+        inherited members, whether the group is valid or not.'
       operationId: listGroupMembers
       security:
       - HTTPBearer: []
@@ -996,9 +996,9 @@ paths:
       tags:
       - groups
       summary: List the groups of a user or an agent
-      description: 'Requires scope `necsora-identity:read`, or being in identity''s `admin` group. Only the groups
+      description: 'Requires scope `necsora-identity:read`, or being in identity''s `admin` group. Only the
 
-        valid today.'
+        groups valid today, direct and inherited.'
       operationId: listMemberGroups
       security:
       - HTTPBearer: []
@@ -1040,7 +1040,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GroupPage'
+                $ref: '#/components/schemas/MemberGroupPage'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2285,6 +2285,225 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/groups/{group_id}/inherited-groups/{inherited_group_id}:
+    put:
+      tags:
+      - groups
+      summary: Make a group inherit from another
+      description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Members of
+
+        the group become members of the inherited one. No cycles, at most 10 levels. Safe to
+
+        repeat.'
+      operationId: addInheritedGroup
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: inherited_group_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InheritanceOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags:
+      - groups
+      summary: Stop a group inheriting from another
+      description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Safe to
+
+        repeat.'
+      operationId: removeInheritedGroup
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: inherited_group_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/groups/{group_id}/inherited-groups:
+    get:
+      tags:
+      - groups
+      summary: List the groups a group inherits from
+      description: 'Requires scope `necsora-identity:read`, or being in identity''s `admin` group. Direct
+
+        relations only.'
+      operationId: listInheritedGroups
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 26
+          - type: 'null'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InheritancePage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/groups/{group_id}/inheriting-groups:
+    get:
+      tags:
+      - groups
+      summary: List the groups that inherit from a group
+      description: 'Requires scope `necsora-identity:read`, or being in identity''s `admin` group. Direct
+
+        relations only.'
+      operationId: listInheritingGroups
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 26
+          - type: 'null'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InheritancePage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /v1/usage:
     get:
       tags:
@@ -2707,7 +2926,7 @@ components:
       properties:
         items:
           items:
-            $ref: '#/components/schemas/MembershipOut'
+            $ref: '#/components/schemas/GroupMemberItem'
           type: array
         nextCursor:
           anyOf:
@@ -3182,6 +3401,119 @@ components:
         items:
           items:
             $ref: '#/components/schemas/ProfileAssignmentOut'
+          type: array
+        nextCursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      type: object
+      required:
+      - items
+    GroupMemberItem:
+      properties:
+        groupId:
+          type: string
+        memberId:
+          type: string
+        memberType:
+          type: string
+          enum:
+          - user
+          - agent
+        addedAt:
+          type: string
+          format: date-time
+        direct:
+          type: boolean
+          description: Added to this group
+        viaGroupIds:
+          items:
+            type: string
+          type: array
+          description: Other groups with a direct addition from which the membership comes
+      type: object
+      required:
+      - groupId
+      - memberId
+      - memberType
+      - addedAt
+      - direct
+      - viaGroupIds
+    MemberGroupPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/MemberGroupItem'
+          type: array
+        nextCursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      type: object
+      required:
+      - items
+    MemberGroupItem:
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        module:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: The module that predefined the group
+        predefined:
+          type: boolean
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+        createdAt:
+          type: string
+          format: date-time
+        direct:
+          type: boolean
+          description: The member was added to this group
+        viaGroupIds:
+          items:
+            type: string
+          type: array
+          description: Other groups with a direct addition from which the membership comes
+      type: object
+      required:
+      - id
+      - name
+      - module
+      - predefined
+      - validFrom
+      - validTo
+      - createdAt
+      - direct
+      - viaGroupIds
+    InheritanceOut:
+      properties:
+        groupId:
+          type: string
+        inheritedGroupId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      type: object
+      required:
+      - groupId
+      - inheritedGroupId
+      - createdAt
+    InheritancePage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/InheritanceOut'
           type: array
         nextCursor:
           anyOf:

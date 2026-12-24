@@ -249,3 +249,19 @@ class ProfileAssignment(Base):
     customer_id: Mapped[str] = mapped_column(String(64))
     tenant_id: Mapped[str] = mapped_column(String(64))
     assigned_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
+class GroupInheritance(Base):
+    """``group_id`` inherits from ``inherited_group_id``: members of the first are members of
+    the second."""
+
+    __tablename__ = "group_inheritances"
+    __table_args__ = (
+        Index("ix_group_inheritances_inherited", "customer_id", "tenant_id", "inherited_group_id"),
+    )
+
+    customer_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    group_id: Mapped[str] = mapped_column(ForeignKey("groups.id"), primary_key=True)
+    inherited_group_id: Mapped[str] = mapped_column(ForeignKey("groups.id"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime())

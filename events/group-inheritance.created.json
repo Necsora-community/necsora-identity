@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "group-inheritance.created data",
+  "type": "object",
+  "required": [
+    "groupId",
+    "inheritedGroupId"
+  ],
+  "properties": {
+    "groupId": {
+      "type": "string",
+      "description": "ULID of the inheriting group"
+    },
+    "inheritedGroupId": {
+      "type": "string",
+      "description": "ULID of the inherited group"
+    }
+  },
+  "additionalProperties": false
+}

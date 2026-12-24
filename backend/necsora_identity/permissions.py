@@ -15,7 +15,7 @@ from necsora_core.events import EventBus
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import COMPONENT, groups, profiles
+from . import COMPONENT, groups, inheritance, profiles
 from .api.common import in_tenant, now
 from .models import AgentClient, Permission, Role, RoleAssignment, RolePermission
 from .modules import free_name
@@ -314,7 +314,8 @@ def effective(session: Session, tenant: Tenant, subject_id: str) -> dict[Ref, li
     subject = _checked_subject(session, tenant, subject_id)
     if subject.status != "active":
         return {}
-    valid = list(session.scalars(groups.valid_groups_of(tenant, subject_id, now().date())))
+    counted = inheritance.valid_groups_of(session, tenant, subject_id, now().date())
+    valid = list(session.scalars(counted))
     sources = role_sources(session, tenant, subject_id, [g.id for g in valid])
     granted = permissions_of_roles(session, sorted({s.role_id for s in sources}))
     scopes = declared(session, tenant)

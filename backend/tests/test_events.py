@@ -282,3 +282,36 @@ def test_profile_changes_publish_events(client, auth):
         assert event["subject"] == profile["id"]
         schema = json.loads((EVENTS_DIR / f"{name}.json").read_text(encoding="utf-8"))
         jsonschema.validate(event["data"], schema)
+
+
+def test_inheritance_publishes_one_event_per_relation(client, auth):
+    headers = auth(auth.READ, auth.ADMIN)
+    base = "/v1/tenants/fit-point"
+    user = client.post(
+        f"{base}/users", json={"email": "a@example.test", "displayName": "Ada"}, headers=headers
+    ).json()["id"]
+    a, b, c = (
+        client.post(f"{base}/groups", json={"name": n}, headers=headers).json()["id"] for n in "abc"
+    )
+    client.put(f"{base}/groups/{a}/members/{user}", headers=headers)
+    client.put(f"{base}/groups/{a}/inherited-groups/{b}", headers=headers)
+    client.put(f"{base}/groups/{a}/inherited-groups/{b}", headers=headers)
+    client.put(f"{base}/groups/{b}/inherited-groups/{c}", headers=headers)
+    client.delete(f"{base}/groups/{b}/inherited-groups/{c}", headers=headers)
+    client.delete(f"{base}/groups/{b}/inherited-groups/{c}", headers=headers)
+    client.delete(f"{base}/groups/{b}", headers=headers)
+    client.delete(f"{base}/installation?purge=true", headers=headers)
+
+    def events():
+        return [e for e in published_events(client) if ".group-inheritance." in e["type"]]
+
+    assert wait_until(lambda: len(events()) == 4)
+    time.sleep(0.2)
+    names = [e["type"].split(".", 3)[3].split(".")[1] for e in events()]
+    assert names == ["created", "created", "deleted", "deleted"]
+    assert [e["subject"] for e in events()] == [a, b, b, a]
+    assert events()[0]["data"] == {"groupId": a, "inheritedGroupId": b}
+    assert len([e for e in group_events(client) if e["type"].endswith("member-added")]) == 1
+    for name, event in zip(names, events(), strict=True):
+        schema = EVENTS_DIR / f"group-inheritance.{name}.json"
+        jsonschema.validate(event["data"], json.loads(schema.read_text(encoding="utf-8")))

@@ -14,8 +14,8 @@ from pydantic import Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from .. import groups, permissions
-from ..models import Group, GroupMember
+from .. import groups, inheritance, permissions
+from ..models import Group, GroupInheritance, GroupMember
 from .access import ManageAccess, ReadAccess
 from .common import (
     BusDep,
@@ -76,8 +76,38 @@ class MembershipOut(CamelModel):
     added_at: datetime
 
 
+class GroupMemberItem(MembershipOut):
+    direct: bool = Field(description="Added to this group")
+    via_group_ids: list[str] = Field(
+        description="Other groups with a direct addition from which the membership comes"
+    )
+
+
 class MembershipPage(CamelModel):
-    items: list[MembershipOut]
+    items: list[GroupMemberItem]
+    next_cursor: str | None = None
+
+
+class MemberGroupItem(GroupOut):
+    direct: bool = Field(description="The member was added to this group")
+    via_group_ids: list[str] = Field(
+        description="Other groups with a direct addition from which the membership comes"
+    )
+
+
+class MemberGroupPage(CamelModel):
+    items: list[MemberGroupItem]
+    next_cursor: str | None = None
+
+
+class InheritanceOut(CamelModel):
+    group_id: str
+    inherited_group_id: str
+    created_at: datetime
+
+
+class InheritancePage(CamelModel):
+    items: list[InheritanceOut]
     next_cursor: str | None = None
 
 
@@ -219,6 +249,7 @@ def delete_group(
     group = groups.get_group(session, tenant, group_id, lock=True)
     groups.check_not_predefined(group)
     permissions.unassign_all(session, bus, tenant, group.id)
+    inheritance.remove_all(session, bus, tenant, group.id)
     groups.delete_group(session, bus, tenant, group)
     session.commit()
     logger.info("Group deleted", extra={"groupId": group_id})
@@ -240,14 +271,26 @@ def list_group_members(
     limit: Limit = 50,
     cursor: Cursor = None,
 ) -> MembershipPage:
-    """Requires scope `necsora-identity:read`, or being in identity's `admin` group. All members,
-    whether the group is valid or not."""
+    """Requires scope `necsora-identity:read`, or being in identity's `admin` group. Direct and
+    inherited members, whether the group is valid or not."""
     group = groups.get_group(session, tenant, group_id)
-    query = select(GroupMember).where(GroupMember.group_id == group.id)
-    rows, next_cursor = paginate(session, query, limit, cursor, GroupMember.member_id)
-    return MembershipPage(
-        items=[MembershipOut.model_validate(r) for r in rows], next_cursor=next_cursor
-    )
+    sources = inheritance.contributors(session, tenant, group.id, now().date())
+    rows, next_cursor = inheritance.members_page(session, sources, limit, cursor)
+    items = []
+    for member_id, memberships in rows:
+        direct = [m for m in memberships if m.group_id == group.id]
+        first = (direct or memberships)[0]
+        items.append(
+            GroupMemberItem(
+                group_id=group.id,
+                member_id=member_id,
+                member_type=first.member_type,
+                added_at=first.added_at,
+                direct=bool(direct),
+                via_group_ids=sorted(m.group_id for m in memberships if m.group_id != group.id),
+            )
+        )
+    return MembershipPage(items=items, next_cursor=next_cursor)
 
 
 @router.put(
@@ -306,7 +349,7 @@ def remove_group_member(
 
 @router.get(
     "/members/{member_id}/groups",
-    response_model=GroupPage,
+    response_model=MemberGroupPage,
     operation_id="listMemberGroups",
     summary="List the groups of a user or an agent",
     tags=["groups"],
@@ -318,10 +361,146 @@ def list_member_groups(
     session: SessionDep,
     limit: Limit = 50,
     cursor: Cursor = None,
-) -> GroupPage:
-    """Requires scope `necsora-identity:read`, or being in identity's `admin` group. Only the groups
-    valid today."""
+) -> MemberGroupPage:
+    """Requires scope `necsora-identity:read`, or being in identity's `admin` group. Only the
+    groups valid today, direct and inherited."""
     groups.find_member(session, tenant, member_id)
-    query = groups.valid_groups_of(tenant, member_id, now().date())
+    origins = inheritance.origins_of(session, tenant, member_id, now().date())
+    query = select(Group).where(Group.id.in_(list(origins)))
     rows, next_cursor = paginate(session, query, limit, cursor, Group.id)
-    return GroupPage(items=[GroupOut.model_validate(r) for r in rows], next_cursor=next_cursor)
+    items = [
+        MemberGroupItem(
+            **GroupOut.model_validate(r).model_dump(),
+            direct=r.id in origins[r.id],
+            via_group_ids=sorted(origins[r.id] - {r.id}),
+        )
+        for r in rows
+    ]
+    return MemberGroupPage(items=items, next_cursor=next_cursor)
+
+
+# ---- Inheritance --------------------------------------------------------------------------
+
+
+@router.put(
+    "/groups/{group_id}/inherited-groups/{inherited_group_id}",
+    response_model=InheritanceOut,
+    operation_id="addInheritedGroup",
+    summary="Make a group inherit from another",
+    tags=["groups"],
+)
+def add_inherited_group(
+    group_id: Id,
+    inherited_group_id: Id,
+    principal: ManageAccess,
+    tenant: TenantDep,
+    session: SessionDep,
+    bus: BusDep,
+) -> GroupInheritance:
+    """Requires scope `necsora-identity:admin`, or being in identity's `admin` group. Members of
+    the group become members of the inherited one. No cycles, at most 10 levels. Safe to
+    repeat."""
+    groups.get_group(session, tenant, group_id)
+    groups.get_group(session, tenant, inherited_group_id)
+    try:
+        relation = inheritance.add(session, bus, tenant, group_id, inherited_group_id)
+        session.commit()
+    except IntegrityError:
+        # One of the groups was deleted in the meantime, or (SQLite) the relation just made.
+        session.rollback()
+        groups.get_group(session, tenant, group_id)
+        groups.get_group(session, tenant, inherited_group_id)
+        key = (tenant.customer_id, tenant.id, group_id, inherited_group_id)
+        relation = session.get(GroupInheritance, key)
+        if relation is None:
+            raise
+    return relation
+
+
+@router.delete(
+    "/groups/{group_id}/inherited-groups/{inherited_group_id}",
+    status_code=204,
+    operation_id="removeInheritedGroup",
+    summary="Stop a group inheriting from another",
+    tags=["groups"],
+)
+def remove_inherited_group(
+    group_id: Id,
+    inherited_group_id: Id,
+    principal: ManageAccess,
+    tenant: TenantDep,
+    session: SessionDep,
+    bus: BusDep,
+) -> Response:
+    """Requires scope `necsora-identity:admin`, or being in identity's `admin` group. Safe to
+    repeat."""
+    groups.get_group(session, tenant, group_id)
+    groups.get_group(session, tenant, inherited_group_id)
+    inheritance.remove(session, bus, tenant, group_id, inherited_group_id)
+    session.commit()
+    return Response(status_code=204)
+
+
+def _relations(session, tenant, limit, cursor, *, of, group_id, by) -> InheritancePage:
+    group = groups.get_group(session, tenant, group_id)
+    query = select(GroupInheritance).where(in_tenant(GroupInheritance, tenant), of == group.id)
+    rows, next_cursor = paginate(session, query, limit, cursor, by)
+    return InheritancePage(
+        items=[InheritanceOut.model_validate(r) for r in rows], next_cursor=next_cursor
+    )
+
+
+@router.get(
+    "/groups/{group_id}/inherited-groups",
+    response_model=InheritancePage,
+    operation_id="listInheritedGroups",
+    summary="List the groups a group inherits from",
+    tags=["groups"],
+)
+def list_inherited_groups(
+    group_id: Id,
+    principal: ReadAccess,
+    tenant: TenantDep,
+    session: SessionDep,
+    limit: Limit = 50,
+    cursor: Cursor = None,
+) -> InheritancePage:
+    """Requires scope `necsora-identity:read`, or being in identity's `admin` group. Direct
+    relations only."""
+    return _relations(
+        session,
+        tenant,
+        limit,
+        cursor,
+        of=GroupInheritance.group_id,
+        group_id=group_id,
+        by=GroupInheritance.inherited_group_id,
+    )
+
+
+@router.get(
+    "/groups/{group_id}/inheriting-groups",
+    response_model=InheritancePage,
+    operation_id="listInheritingGroups",
+    summary="List the groups that inherit from a group",
+    tags=["groups"],
+)
+def list_inheriting_groups(
+    group_id: Id,
+    principal: ReadAccess,
+    tenant: TenantDep,
+    session: SessionDep,
+    limit: Limit = 50,
+    cursor: Cursor = None,
+) -> InheritancePage:
+    """Requires scope `necsora-identity:read`, or being in identity's `admin` group. Direct
+    relations only."""
+    return _relations(
+        session,
+        tenant,
+        limit,
+        cursor,
+        of=GroupInheritance.inherited_group_id,
+        group_id=group_id,
+        by=GroupInheritance.group_id,
+    )
