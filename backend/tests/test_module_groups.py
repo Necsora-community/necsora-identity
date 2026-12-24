@@ -27,6 +27,11 @@ class Module:
             f"{tenant}/modules/{module}/groups", json={"groups": list(names)}, headers=self.headers
         )
 
+    def declared(self, *names, **kwargs):
+        """The ids of the groups the module declared, without admin and users."""
+        found = self.ids(*names, **kwargs)
+        return {n: i for n, i in found.items() if n not in ("admin", "users")}
+
     def ids(self, *names, **kwargs):
         response = self.set_up(*names, **kwargs)
         assert response.status_code == 200, response.text
@@ -52,33 +57,33 @@ def get(client, headers, group):
 def test_setup_creates_predefined_groups_in_that_tenant_only(client, headers, module):
     response = module.set_up("Editors", "Viewers")
     assert response.status_code == 200
-    groups = response.json()["items"]
+    groups = [g for g in response.json()["items"] if g["name"] not in ("admin", "users")]
     assert [(g["name"], g["module"], g["predefined"], g["validTo"]) for g in groups] == [
         ("Editors", "billing", True, None),
         ("Viewers", "billing", True, None),
     ]
-    assert listed(client, headers) == groups
+    assert listed(client, headers) == response.json()["items"]
     assert listed(client, headers, "/v1/tenants/other") == []
 
 
 def test_setup_can_be_repeated(module, make):
-    first = module.ids("Editors")
+    first = module.declared("Editors")
     user = make.user()
     assert make.add(first["Editors"], user).status_code == 200
-    assert module.ids("Editors", "Editors") == first
+    assert module.declared("Editors", "Editors") == first
     assert make.members(first["Editors"]) == {user: "user"}
     assert make.remove(first["Editors"], user).status_code == 204
 
 
 def test_a_setup_can_change_the_case_of_a_name(module):
-    first = module.ids("Editors")
-    assert module.ids("editors") == {"editors": first["Editors"]}
+    first = module.declared("Editors")
+    assert module.declared("editors") == {"editors": first["Editors"]}
 
 
 def test_modules_and_tenant_keep_their_groups_apart(client, headers, module, make):
     own = make.group("Editors").json()
-    billing = module.ids("Editors")["Editors"]
-    reports = module.ids("Editors", module="reports")["Editors"]
+    billing = module.declared("Editors")["Editors"]
+    reports = module.declared("Editors", module="reports")["Editors"]
     assert len({own["id"], billing, reports}) == 3
     assert get(client, headers, own["id"]) == own
     assert own["module"] is None and own["predefined"] is False
@@ -108,7 +113,7 @@ def test_setup_needs_identity_installed(client, headers, module):
 
 
 def test_predefined_groups_cannot_be_changed_or_deleted(client, headers, module):
-    group = module.ids("Editors")["Editors"]
+    group = module.declared("Editors")["Editors"]
     before = get(client, headers, group)
     for body in ({"name": "Other"}, {"validTo": "2999-01-01"}, {"validFrom": "2000-01-01"}):
         response = client.patch(f"{T}/groups/{group}", json=body, headers=headers)
@@ -119,10 +124,10 @@ def test_predefined_groups_cannot_be_changed_or_deleted(client, headers, module)
 
 
 def test_a_withdrawn_group_becomes_ordinary(client, headers, module, make):
-    ids = module.ids("Editors", "Viewers")
+    ids = module.declared("Editors", "Viewers")
     user = make.user()
     make.add(ids["Editors"], user)
-    module.ids("Viewers")
+    module.declared("Viewers")
     group = get(client, headers, ids["Editors"])
     assert (group["name"], group["module"], group["predefined"]) == (
         "Editors (billing)",
@@ -138,7 +143,7 @@ def test_withdrawn_names_stay_unique_and_fit(client, headers, module, make):
     make.group("Editors (billing)")
     make.group("editors (billing) 2")
     long = "x" * 100
-    ids = module.ids("Editors", long)
+    ids = module.declared("Editors", long)
     assert module.remove().status_code == 204
     assert module.remove().status_code == 204
     assert get(client, headers, ids["Editors"])["name"] == "Editors (billing) 3"
@@ -146,8 +151,8 @@ def test_withdrawn_names_stay_unique_and_fit(client, headers, module, make):
 
 
 def test_declaring_again_creates_a_new_group(module, make):
-    old = module.ids("Editors")["Editors"]
+    old = module.declared("Editors")["Editors"]
     make.add(old, make.user())
     module.remove()
-    new = module.ids("Editors")["Editors"]
+    new = module.declared("Editors")["Editors"]
     assert new != old and make.members(new) == {}

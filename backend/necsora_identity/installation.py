@@ -5,10 +5,11 @@ module is installed again. The data stays unless the uninstall asks to purge it.
 """
 
 from necsora_core import ModuleInstallation, Tenant
+from necsora_core.events import EventBus
 from sqlalchemy import Engine, delete
 from sqlalchemy.orm import Session
 
-from . import COMPONENT, __version__
+from . import COMPONENT, __version__, modules
 from .models import (
     AgentClient,
     Group,
@@ -33,12 +34,16 @@ def _purge(session: Session, tenant: Tenant) -> None:
         )
 
 
-def make_installation(engine: Engine) -> ModuleInstallation:
+def make_installation(engine: Engine, bus: EventBus) -> ModuleInstallation:
+    def on_install(session: Session, tenant: Tenant, previous_version: str | None) -> None:
+        modules.set_up_groups(session, bus, tenant, COMPONENT, [])  # admin and users
+
     return ModuleInstallation(
         engine,
         module_tables,
         name=COMPONENT,
         version=__version__,
+        on_install=on_install,
         on_purge=_purge,
         open_until_uninstalled=True,
     )

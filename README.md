@@ -2,7 +2,7 @@
 
 Users, roles and agent clients per tenant, linked to an external identity provider
 
-> Status: `experimental` (v0.7). A [Necsora](https://necsora.com) component, generated from [component-template](https://github.com/Necsora-community/component-template).
+> Status: `experimental` (v0.8). A [Necsora](https://necsora.com) component, generated from [component-template](https://github.com/Necsora-community/component-template).
 
 ## Quickstart
 
@@ -31,6 +31,7 @@ Everything lives in an **application tenant**, which the calling application cho
 
 - Emails are lower-cased and unique **within a tenant**, and so are external subjects; the same person can exist in several tenants.
 - A **role** is a set of permissions, assigned to users, agents and groups. A **permission** is to run a function, or to see a type of data, that a module declared in the tenant. Someone has the permissions of their own roles and of the roles of their groups valid today; `checkPermission` answers for one, `listSubjectPermissions` says where each comes from. Without a role granting it, a permission is denied. An agent also needs, among its scopes, the one the module declared for the permission. Nothing is cached: a change applies from the next check. This component answers; enforcing the answer is up to whoever runs the function.
+- Every module set up in a tenant has two predefined groups there, `admin` and `users`. Members of `admin` have every permission of that module (an agent within its scopes); `users` grants nothing by itself. Members of the `admin` group of `necsora-identity` can also read and manage groups and roles of their tenant without `necsora-identity:admin` in their token, if it is their own token (not an agent acting for them) and its `sub` is their `externalSubject`. Identity creates its two groups when it is installed (`installModule`); on a tenant installed earlier, install it again.
 - A **predefined role** is one a module creates. Administrators assign it but cannot change or delete it; withdrawn, it becomes an ordinary role called `<name> (<module>)`.
 - A **group** is a set of users and agents of a tenant. Its name is unique there, ignoring case. It is valid from a day (by default the day it is created) to an optional last day, both UTC: outside them it keeps its members, but is not among their groups. Groups grant no permissions.
 - Deactivating a person or revoking an agent removes them from every group.
@@ -165,7 +166,7 @@ It installs [Spec Kit](https://github.com/github/spec-kit) and the [TDD extensio
 ```yaml
 components:
   - name: necsora-identity
-    version: ^0.7
+    version: ^0.8
 ```
 
 ## Keeping up with the template

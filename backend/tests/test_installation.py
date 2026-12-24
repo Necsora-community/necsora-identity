@@ -40,7 +40,8 @@ def test_purge_deletes_groups_and_memberships(client, auth):
     assert client.delete(f"{BASE}/installation?purge=true", headers=headers).status_code == 204
     client.put(f"{BASE}/installation", json={}, headers=headers)
 
-    assert client.get(f"{BASE}/groups", headers=headers).json()["items"] == []
+    left = client.get(f"{BASE}/groups", headers=headers).json()["items"]
+    assert [g["name"] for g in left] == ["admin", "users"]  # identity's own, created again
     other = "/v1/tenants/other"
     members = client.get(f"{other}/groups/{made[other]}/members", headers=headers).json()
     assert len(members["items"]) == 1
@@ -54,12 +55,17 @@ def test_installing_needs_the_admin_scope(client, auth):
 def test_purge_deletes_predefined_groups(client, auth):
     headers = auth(auth.READ, auth.ADMIN, auth.SETUP)
     path = f"{BASE}/modules/billing/groups"
-    first = client.put(path, json={"groups": ["Editors"]}, headers=headers).json()["items"][0]
+
+    def editors():
+        items = client.put(path, json={"groups": ["Editors"]}, headers=headers).json()["items"]
+        return next(g for g in items if g["name"] == "Editors")
+
+    first = editors()
     client.delete(f"{BASE}/installation?purge=true", headers=headers)
     client.put(f"{BASE}/installation", json={}, headers=headers)
-    assert client.get(f"{BASE}/groups", headers=headers).json()["items"] == []
-    again = client.put(path, json={"groups": ["Editors"]}, headers=headers).json()["items"][0]
-    assert again["id"] != first["id"]
+    left = client.get(f"{BASE}/groups", headers=headers).json()["items"]
+    assert "Editors" not in [g["name"] for g in left]
+    assert editors()["id"] != first["id"]
 
 
 def test_purge_deletes_roles_and_declarations_of_that_tenant_only(client, auth):
@@ -78,3 +84,19 @@ def test_purge_deletes_roles_and_declarations_of_that_tenant_only(client, auth):
     for path in ("roles", "permissions"):
         assert client.get(f"{BASE}/{path}", headers=headers).json()["items"] == []
         assert len(client.get(f"{other}/{path}", headers=headers).json()["items"]) == 1
+
+
+def test_installing_identity_creates_its_admin_and_users_groups(client, auth):
+    headers = auth(auth.READ, auth.ADMIN)
+
+    def own():
+        items = client.get(f"{BASE}/groups", headers=headers).json()["items"]
+        return {g["name"]: g["id"] for g in items if g["module"] == "necsora-identity"}
+
+    client.put(f"{BASE}/installation", json={}, headers=headers)
+    first = own()
+    assert sorted(first) == ["admin", "users"]
+    client.put(f"{BASE}/installation", json={}, headers=headers)
+    client.delete(f"{BASE}/installation", headers=headers)
+    client.put(f"{BASE}/installation", json={}, headers=headers)
+    assert own() == first

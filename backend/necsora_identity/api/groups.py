@@ -16,11 +16,10 @@ from sqlalchemy.exc import IntegrityError
 
 from .. import groups, permissions
 from ..models import Group, GroupMember
+from .access import ManageAccess, ReadAccess
 from .common import (
     BusDep,
     CamelModel,
-    CanAdmin,
-    CanRead,
     Cursor,
     Id,
     Limit,
@@ -97,13 +96,13 @@ def _check_dates(valid_from: date, valid_to: date | None) -> None:
 )
 def create_group(
     body: GroupCreate,
-    principal: CanAdmin,
+    principal: ManageAccess,
     tenant: TenantDep,
     session: SessionDep,
     bus: BusDep,
 ) -> Group:
-    """Requires scope `necsora-identity:admin`. Names are unique in the tenant, ignoring case.
-    Without `validFrom` the group is valid from today (UTC)."""
+    """Requires scope `necsora-identity:admin`, or being in identity's `admin` group. Names are
+    unique in the tenant, ignoring case. Without `validFrom` the group is valid from today (UTC)."""
     created = now()
     valid_from = body.valid_from or created.date()
     _check_dates(valid_from, body.valid_to)
@@ -137,14 +136,15 @@ def create_group(
     tags=["groups"],
 )
 def list_groups(
-    principal: CanRead,
+    principal: ReadAccess,
     tenant: TenantDep,
     session: SessionDep,
     name: Annotated[str | None, Query(max_length=100)] = None,
     limit: Limit = 50,
     cursor: Cursor = None,
 ) -> GroupPage:
-    """Requires scope `necsora-identity:read`. Expired groups are included."""
+    """Requires scope `necsora-identity:read`, or being in identity's `admin` group. Expired groups
+    are included."""
     query = select(Group).where(in_tenant(Group, tenant))
     if name:
         query = query.where(Group.name_key == name.casefold())
@@ -159,8 +159,8 @@ def list_groups(
     summary="Get a group",
     tags=["groups"],
 )
-def get_group(group_id: Id, principal: CanRead, tenant: TenantDep, session: SessionDep) -> Group:
-    """Requires scope `necsora-identity:read`."""
+def get_group(group_id: Id, principal: ReadAccess, tenant: TenantDep, session: SessionDep) -> Group:
+    """Requires scope `necsora-identity:read`, or being in identity's `admin` group."""
     return groups.get_group(session, tenant, group_id)
 
 
@@ -174,13 +174,13 @@ def get_group(group_id: Id, principal: CanRead, tenant: TenantDep, session: Sess
 def update_group(
     group_id: Id,
     body: GroupUpdate,
-    principal: CanAdmin,
+    principal: ManageAccess,
     tenant: TenantDep,
     session: SessionDep,
     bus: BusDep,
 ) -> Group:
-    """Requires scope `necsora-identity:admin`. Only the fields sent change; `"validTo": null`
-    removes the end."""
+    """Requires scope `necsora-identity:admin`, or being in identity's `admin` group. Only the
+    fields sent change; `"validTo": null` removes the end."""
     group = groups.get_group(session, tenant, group_id, lock=True)
     groups.check_not_predefined(group)
     before = groups.group_data(group)
@@ -212,9 +212,10 @@ def update_group(
     tags=["groups"],
 )
 def delete_group(
-    group_id: Id, principal: CanAdmin, tenant: TenantDep, session: SessionDep, bus: BusDep
+    group_id: Id, principal: ManageAccess, tenant: TenantDep, session: SessionDep, bus: BusDep
 ) -> Response:
-    """Requires scope `necsora-identity:admin`. Its members stay in the tenant."""
+    """Requires scope `necsora-identity:admin`, or being in identity's `admin` group. Its members
+    stay in the tenant."""
     group = groups.get_group(session, tenant, group_id, lock=True)
     groups.check_not_predefined(group)
     permissions.unassign_all(session, bus, tenant, group.id)
@@ -233,13 +234,14 @@ def delete_group(
 )
 def list_group_members(
     group_id: Id,
-    principal: CanRead,
+    principal: ReadAccess,
     tenant: TenantDep,
     session: SessionDep,
     limit: Limit = 50,
     cursor: Cursor = None,
 ) -> MembershipPage:
-    """Requires scope `necsora-identity:read`. All members, whether the group is valid or not."""
+    """Requires scope `necsora-identity:read`, or being in identity's `admin` group. All members,
+    whether the group is valid or not."""
     group = groups.get_group(session, tenant, group_id)
     query = select(GroupMember).where(GroupMember.group_id == group.id)
     rows, next_cursor = paginate(session, query, limit, cursor, GroupMember.member_id)
@@ -258,12 +260,13 @@ def list_group_members(
 def add_group_member(
     group_id: Id,
     member_id: Id,
-    principal: CanAdmin,
+    principal: ManageAccess,
     tenant: TenantDep,
     session: SessionDep,
     bus: BusDep,
 ) -> GroupMember:
-    """Requires scope `necsora-identity:admin`. Safe to repeat."""
+    """Requires scope `necsora-identity:admin`, or being in identity's `admin` group. Safe to
+    repeat."""
     group = groups.get_group(session, tenant, group_id)
     try:
         membership = groups.add_member(session, bus, tenant, group, member_id)
@@ -288,12 +291,13 @@ def add_group_member(
 def remove_group_member(
     group_id: Id,
     member_id: Id,
-    principal: CanAdmin,
+    principal: ManageAccess,
     tenant: TenantDep,
     session: SessionDep,
     bus: BusDep,
 ) -> Response:
-    """Requires scope `necsora-identity:admin`. Safe to repeat."""
+    """Requires scope `necsora-identity:admin`, or being in identity's `admin` group. Safe to
+    repeat."""
     group = groups.get_group(session, tenant, group_id)
     groups.remove_member(session, bus, tenant, group, member_id)
     session.commit()
@@ -309,13 +313,14 @@ def remove_group_member(
 )
 def list_member_groups(
     member_id: Id,
-    principal: CanRead,
+    principal: ReadAccess,
     tenant: TenantDep,
     session: SessionDep,
     limit: Limit = 50,
     cursor: Cursor = None,
 ) -> GroupPage:
-    """Requires scope `necsora-identity:read`. Only the groups valid today."""
+    """Requires scope `necsora-identity:read`, or being in identity's `admin` group. Only the groups
+    valid today."""
     groups.find_member(session, tenant, member_id)
     query = groups.valid_groups_of(tenant, member_id, now().date())
     rows, next_cursor = paginate(session, query, limit, cursor, Group.id)

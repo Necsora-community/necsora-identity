@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: necsora-identity
-  version: 0.7.0
+  version: 0.8.0
   description: Organizations, users, roles and agent clients of a Necsora installation, linked to an external identity
     provider
   license:
@@ -604,9 +604,9 @@ paths:
       tags:
       - groups
       summary: Create a group
-      description: 'Requires scope `necsora-identity:admin`. Names are unique in the tenant, ignoring case.
+      description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Names are
 
-        Without `validFrom` the group is valid from today (UTC).'
+        unique in the tenant, ignoring case. Without `validFrom` the group is valid from today (UTC).'
       operationId: createGroup
       security:
       - HTTPBearer: []
@@ -646,7 +646,9 @@ paths:
       tags:
       - groups
       summary: List the groups of a tenant
-      description: Requires scope `necsora-identity:read`. Expired groups are included.
+      description: 'Requires scope `necsora-identity:read`, or being in identity''s `admin` group. Expired groups
+
+        are included.'
       operationId: listGroups
       security:
       - HTTPBearer: []
@@ -703,7 +705,7 @@ paths:
       tags:
       - groups
       summary: Get a group
-      description: Requires scope `necsora-identity:read`.
+      description: Requires scope `necsora-identity:read`, or being in identity's `admin` group.
       operationId: getGroup
       security:
       - HTTPBearer: []
@@ -744,9 +746,9 @@ paths:
       tags:
       - groups
       summary: Rename a group or change its validity
-      description: 'Requires scope `necsora-identity:admin`. Only the fields sent change; `"validTo": null`
+      description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Only the
 
-        removes the end.'
+        fields sent change; `"validTo": null` removes the end.'
       operationId: updateGroup
       security:
       - HTTPBearer: []
@@ -795,7 +797,9 @@ paths:
       tags:
       - groups
       summary: Delete a group
-      description: Requires scope `necsora-identity:admin`. Its members stay in the tenant.
+      description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Its members
+
+        stay in the tenant.'
       operationId: deleteGroup
       security:
       - HTTPBearer: []
@@ -833,8 +837,12 @@ paths:
       tags:
       - groups
       summary: List the members of a group
-      description: Requires scope `necsora-identity:read`. All members, whether the group is valid or not.
+      description: 'Requires scope `necsora-identity:read`, or being in identity''s `admin` group. All members,
+
+        whether the group is valid or not.'
       operationId: listGroupMembers
+      security:
+      - HTTPBearer: []
       parameters:
       - name: group_id
         in: path
@@ -850,7 +858,6 @@ paths:
           type: string
           pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
           description: Application tenant, chosen by the calling application
-          title: Tenantid
         description: Application tenant, chosen by the calling application
       - name: limit
         in: query
@@ -890,8 +897,12 @@ paths:
       tags:
       - groups
       summary: Add a user or an agent to a group
-      description: Requires scope `necsora-identity:admin`. Safe to repeat.
+      description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Safe to
+
+        repeat.'
       operationId: addGroupMember
+      security:
+      - HTTPBearer: []
       parameters:
       - name: group_id
         in: path
@@ -914,7 +925,6 @@ paths:
           type: string
           pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
           description: Application tenant, chosen by the calling application
-          title: Tenantid
         description: Application tenant, chosen by the calling application
       responses:
         '200':
@@ -937,8 +947,12 @@ paths:
       tags:
       - groups
       summary: Remove a member from a group
-      description: Requires scope `necsora-identity:admin`. Safe to repeat.
+      description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Safe to
+
+        repeat.'
       operationId: removeGroupMember
+      security:
+      - HTTPBearer: []
       parameters:
       - name: group_id
         in: path
@@ -961,7 +975,6 @@ paths:
           type: string
           pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
           description: Application tenant, chosen by the calling application
-          title: Tenantid
         description: Application tenant, chosen by the calling application
       responses:
         '204':
@@ -981,7 +994,9 @@ paths:
       tags:
       - groups
       summary: List the groups of a user or an agent
-      description: Requires scope `necsora-identity:read`. Only the groups valid today.
+      description: 'Requires scope `necsora-identity:read`, or being in identity''s `admin` group. Only the groups
+
+        valid today.'
       operationId: listMemberGroups
       security:
       - HTTPBearer: []
@@ -1126,9 +1141,9 @@ paths:
       tags:
       - roles
       summary: Create a role
-      description: 'Requires scope `necsora-identity:admin`. Names are unique among the tenant''s own roles,
+      description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Names are
 
-        ignoring case. Only declared permissions can be named.'
+        unique among the tenant''s own roles, ignoring case. Only declared permissions can be named.'
       operationId: createRole
       security:
       - HTTPBearer: []
@@ -1168,7 +1183,9 @@ paths:
       tags:
       - roles
       summary: List the roles of a tenant
-      description: Requires scope `necsora-identity:read`. Filters combine with AND.
+      description: 'Requires scope `necsora-identity:read`, or being in identity''s `admin` group. Filters combine
+
+        with AND.'
       operationId: listRoles
       security:
       - HTTPBearer: []
@@ -1233,7 +1250,7 @@ paths:
       tags:
       - roles
       summary: Get a role
-      description: Requires scope `necsora-identity:read`.
+      description: Requires scope `necsora-identity:read`, or being in identity's `admin` group.
       operationId: getRole
       security:
       - HTTPBearer: []
@@ -1274,9 +1291,9 @@ paths:
       tags:
       - roles
       summary: Rename a role or change its permissions
-      description: 'Requires scope `necsora-identity:admin`. Only the fields sent change; `permissions`
+      description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Only the
 
-        replaces the whole list.'
+        fields sent change; `permissions` replaces the whole list.'
       operationId: updateRole
       security:
       - HTTPBearer: []
@@ -1325,7 +1342,9 @@ paths:
       tags:
       - roles
       summary: Delete a role
-      description: Requires scope `necsora-identity:admin`. Its assignments are dropped with it.
+      description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Its
+
+        assignments are dropped with it.'
       operationId: deleteRole
       security:
       - HTTPBearer: []
@@ -1363,7 +1382,9 @@ paths:
       tags:
       - roles
       summary: Give a role to a user, an agent or a group
-      description: Requires scope `necsora-identity:admin`. Safe to repeat.
+      description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Safe to
+
+        repeat.'
       operationId: assignRole
       security:
       - HTTPBearer: []
@@ -1411,7 +1432,9 @@ paths:
       tags:
       - roles
       summary: Take a role away from a user, an agent or a group
-      description: Requires scope `necsora-identity:admin`. Safe to repeat.
+      description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Safe to
+
+        repeat.'
       operationId: unassignRole
       security:
       - HTTPBearer: []
@@ -1456,7 +1479,7 @@ paths:
       tags:
       - roles
       summary: List who has a role
-      description: Requires scope `necsora-identity:read`.
+      description: Requires scope `necsora-identity:read`, or being in identity's `admin` group.
       operationId: listRoleAssignments
       security:
       - HTTPBearer: []
@@ -1514,7 +1537,7 @@ paths:
       tags:
       - roles
       summary: List the permissions the modules declare
-      description: Requires scope `necsora-identity:read`.
+      description: Requires scope `necsora-identity:read`, or being in identity's `admin` group.
       operationId: listDeclaredPermissions
       security:
       - HTTPBearer: []
@@ -1571,7 +1594,9 @@ paths:
       tags:
       - roles
       summary: Check whether a user or an agent has a permission
-      description: Requires scope `necsora-identity:read`. An undeclared permission is not allowed.
+      description: 'Requires scope `necsora-identity:read`, or being in identity''s `admin` group. An undeclared
+
+        permission is not allowed.'
       operationId: checkPermission
       security:
       - HTTPBearer: []
@@ -1633,7 +1658,7 @@ paths:
       tags:
       - roles
       summary: List the permissions of a user or an agent, and where they come from
-      description: Requires scope `necsora-identity:read`.
+      description: Requires scope `necsora-identity:read`, or being in identity's `admin` group.
       operationId: listSubjectPermissions
       security:
       - HTTPBearer: []
@@ -2172,7 +2197,6 @@ components:
       required:
       - items
     MembershipOut:
-      type: object
       properties:
         groupId:
           type: string
@@ -2186,22 +2210,23 @@ components:
         addedAt:
           type: string
           format: date-time
+      type: object
       required:
       - groupId
       - memberId
       - memberType
       - addedAt
     MembershipPage:
-      type: object
       properties:
         items:
-          type: array
           items:
             $ref: '#/components/schemas/MembershipOut'
+          type: array
         nextCursor:
           anyOf:
           - type: string
           - type: 'null'
+      type: object
       required:
       - items
     GroupUpdate:
@@ -2464,19 +2489,21 @@ components:
     SourceOut:
       properties:
         roleId:
-          type: string
+          anyOf:
+          - type: string
+          - type: 'null'
         via:
           type: string
           enum:
           - direct
           - group
+          - admin-group
         groupId:
           anyOf:
           - type: string
           - type: 'null'
       type: object
       required:
-      - roleId
       - via
     ModulePermissionsSetup:
       properties:

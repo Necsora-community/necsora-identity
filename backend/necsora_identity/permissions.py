@@ -37,10 +37,10 @@ class Ref(NamedTuple):
 
 @dataclass(frozen=True, order=True)
 class Source:
-    """Why a subject has a role."""
+    """Why a subject has a permission: a role, or being in a module's admin group."""
 
-    role_id: str
-    via: str  # "direct" or "group"
+    role_id: str | None
+    via: str  # "direct", "group" or "admin-group"
     group_id: str | None = None
 
 
@@ -292,10 +292,10 @@ def _checked_subject(session: Session, tenant: Tenant, subject_id: str):
         raise NotFound(f"User or agent {subject_id} does not exist") from None
 
 
-def role_sources(session: Session, tenant: Tenant, subject_id: str) -> list[Source]:
-    """The roles of an active user or agent: its own and those of its groups valid today."""
-    valid = groups.valid_groups_of(tenant, subject_id, now().date())
-    group_ids = [group.id for group in session.scalars(valid)]
+def role_sources(
+    session: Session, tenant: Tenant, subject_id: str, group_ids: list[str]
+) -> list[Source]:
+    """The roles of a user or agent: its own and those of ``group_ids``."""
     query = select(RoleAssignment).where(
         in_tenant(RoleAssignment, tenant),
         RoleAssignment.subject_id.in_([subject_id, *group_ids]),
@@ -316,18 +316,26 @@ def effective(session: Session, tenant: Tenant, subject_id: str) -> dict[Ref, li
     subject = _checked_subject(session, tenant, subject_id)
     if subject.status != "active":
         return {}
-    sources = role_sources(session, tenant, subject_id)
+    valid = list(session.scalars(groups.valid_groups_of(tenant, subject_id, now().date())))
+    sources = role_sources(session, tenant, subject_id, [g.id for g in valid])
     granted = permissions_of_roles(session, sorted({s.role_id for s in sources}))
     scopes = declared(session, tenant)
+    held = [(ref, source) for source in sources for ref in granted[source.role_id]]
+    # The admin group of a module holds all its permissions, those declared later included.
+    admin_of = {g.module: g.id for g in valid if g.module and g.name_key == "admin"}
+    held += [
+        (ref, Source(None, "admin-group", admin_of[ref.module]))
+        for ref in scopes
+        if ref.module in admin_of
+    ]
     out: dict[Ref, set[Source]] = {}
-    for source in sources:
-        for ref in granted[source.role_id]:
-            if ref not in scopes:
-                continue
-            if isinstance(subject, AgentClient) and scopes[ref] not in subject.scopes:
-                continue
-            out.setdefault(ref, set()).add(source)
+    for ref, source in held:
+        if ref not in scopes:
+            continue
+        if isinstance(subject, AgentClient) and scopes[ref] not in subject.scopes:
+            continue
+        out.setdefault(ref, set()).add(source)
     return {
-        ref: sorted(found, key=lambda s: (s.via, s.role_id, s.group_id or ""))
+        ref: sorted(found, key=lambda s: (s.via, s.role_id or "", s.group_id or ""))
         for ref, found in sorted(out.items())
     }

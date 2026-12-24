@@ -28,6 +28,11 @@ class ModuleGroups(CamelModel):
     items: list[GroupOut]
 
 
+def check_other_module(module: str) -> None:
+    if module == COMPONENT:
+        raise Conflict(f"{COMPONENT} manages its own groups and permissions")
+
+
 def check_case(names: list[str], what: str) -> None:
     """Names that are equal but for their case are a mistake of the module."""
     if len({n.casefold() for n in names}) != len(set(names)):
@@ -52,6 +57,7 @@ def set_up_module_groups(
 ) -> ModuleGroups:
     """Requires scope `necsora-identity:setup`. Send the full list: a group left out becomes
     ordinary. Safe to repeat."""
+    check_other_module(module)
     check_case(body.groups, "group names")
 
     def work() -> list:
@@ -77,6 +83,7 @@ def remove_module_groups(
 ) -> Response:
     """Requires scope `necsora-identity:setup`. The groups become ordinary and keep their
     members. Safe to repeat."""
+    check_other_module(module)
     run_setup(session, lambda: modules.remove_groups(session, bus, tenant, module))
     return Response(status_code=204)
 

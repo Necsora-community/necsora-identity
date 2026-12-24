@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.8.0] - 2026-12-24
+
+### Added
+- Every module set up in a tenant has the predefined groups `admin` and `users`; `installModule` creates identity's own. **Tenants installed earlier must run `installModule` again.**
+- Members of a module's `admin` group have all its permissions (source `admin-group`)
+- Members of identity's `admin` group can read and manage groups and roles of their tenant without the token scope
+
+### Changed
+- `setUpModuleGroups` and `setUpModulePermissions`, and their removals, refuse the module `necsora-identity` (409)
+
 ## [0.7.0] - 2026-12-24
 
 ### Breaking
