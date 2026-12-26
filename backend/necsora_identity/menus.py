@@ -86,6 +86,69 @@ def _children(session: Session, tenant: Tenant) -> defaultdict[str | None, list[
     return children
 
 
+# ---- Default items ------------------------------------------------------------------------
+
+
+def check_not_default(item: MenuItem) -> None:
+    if item.predefined:
+        raise Conflict(
+            f"Menu item {item.id} is a default item: only its notes and position can change, "
+            "and it cannot be deleted"
+        )
+
+
+def insert_default(
+    session: Session,
+    bus: EventBus,
+    tenant: Tenant,
+    *,
+    default_key: str,
+    description: str,
+    parent_id: str | None,
+    url: str | None,
+    position: int | None,
+    role_id: str,
+) -> MenuItem:
+    """Create a default item already with its role. ``MAX_ITEMS`` does not stop it: a full
+    tenant must still be able to upgrade."""
+    if position is None:
+        position = _next_position(session, tenant, parent_id)
+    item = MenuItem(
+        id=new_ulid(),
+        customer_id=tenant.customer_id,
+        tenant_id=tenant.id,
+        default_key=default_key,
+        parent_id=parent_id,
+        description=description,
+        url=url,
+        position=position,
+        created_at=now(),
+    )
+    session.add(item)
+    session.flush()
+    session.add(_link(tenant, item.id, role_id))
+    session.flush()
+    _publish_state(session, bus, tenant, CREATED, item)
+    return item
+
+
+def restore_default(
+    session: Session, bus: EventBus, tenant: Tenant, item: MenuItem, values: dict, role_id: str
+) -> None:
+    """Put a default item back to ``values`` and its one role; notes and position are kept."""
+    changed = {name: value for name, value in values.items() if getattr(item, name) != value}
+    relink = roles_of(session, tenant, item.id).get(item.id, []) != [role_id]
+    if not changed and not relink:
+        return
+    for name, value in changed.items():
+        setattr(item, name, value)
+    if relink:
+        session.execute(delete(MenuItemRole).where(MenuItemRole.menu_item_id == item.id))
+        session.add(_link(tenant, item.id, role_id))
+    session.flush()
+    _publish_state(session, bus, tenant, UPDATED, item)
+
+
 # ---- Events -------------------------------------------------------------------------------
 
 
@@ -141,6 +204,15 @@ def _height(children: dict[str | None, list[MenuItem]], item_id: str) -> int:
     return 1 + max((_height(children, child.id) for child in below), default=0)
 
 
+def _next_position(session: Session, tenant: Tenant, parent_id: str | None) -> int:
+    last = session.scalar(
+        select(func.max(MenuItem.position)).where(
+            in_tenant(MenuItem, tenant), MenuItem.parent_id.is_not_distinct_from(parent_id)
+        )
+    )
+    return 0 if last is None else min(last + 1, MAX_POSITION)
+
+
 def create(
     session: Session,
     bus: EventBus,
@@ -159,12 +231,7 @@ def create(
     if parent_id:
         _check_levels(session, tenant, parent_id, 1)
     if position is None:
-        last = session.scalar(
-            select(func.max(MenuItem.position)).where(
-                in_tenant(MenuItem, tenant), MenuItem.parent_id.is_not_distinct_from(parent_id)
-            )
-        )
-        position = 0 if last is None else min(last + 1, MAX_POSITION)
+        position = _next_position(session, tenant, parent_id)
     item = MenuItem(
         id=new_ulid(),
         customer_id=tenant.customer_id,
@@ -191,6 +258,8 @@ def update(
     changed = {name: value for name, value in changes.items() if getattr(item, name) != value}
     if not changed:
         return item
+    if changed.keys() & {"description", "url", "parent_id"}:
+        check_not_default(item)
     if parent_id := changed.get("parent_id"):
         height = _height(_children(session, tenant), item.id)
         _check_levels(session, tenant, parent_id, height, moved=item.id)
@@ -204,6 +273,7 @@ def update(
 def delete_item(session: Session, bus: EventBus, tenant: Tenant, item_id: str) -> None:
     lock_tenant(session, tenant.customer_id, tenant.id)
     item = get_item(session, tenant, item_id)
+    check_not_default(item)
     child = select(MenuItem.id).where(in_tenant(MenuItem, tenant), MenuItem.parent_id == item.id)
     if session.scalar(child.limit(1)):
         raise Conflict("Move or delete the items under this one first")
@@ -215,18 +285,20 @@ def delete_item(session: Session, bus: EventBus, tenant: Tenant, item_id: str) -
 # ---- Roles --------------------------------------------------------------------------------
 
 
+def _link(tenant: Tenant, item_id: str, role_id: str) -> MenuItemRole:
+    return MenuItemRole(
+        menu_item_id=item_id,
+        role_id=role_id,
+        customer_id=tenant.customer_id,
+        tenant_id=tenant.id,
+    )
+
+
 def add_role(session: Session, bus: EventBus, tenant: Tenant, item: MenuItem, role_id: str) -> None:
     """``role_id`` must be a role of the tenant, and the tenant lock already taken."""
     if session.get(MenuItemRole, (item.id, role_id)):
         return
-    session.add(
-        MenuItemRole(
-            menu_item_id=item.id,
-            role_id=role_id,
-            customer_id=tenant.customer_id,
-            tenant_id=tenant.id,
-        )
-    )
+    session.add(_link(tenant, item.id, role_id))
     session.flush()
     _publish_state(session, bus, tenant, UPDATED, item)
 

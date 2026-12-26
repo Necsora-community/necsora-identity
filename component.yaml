@@ -2,7 +2,7 @@ apiVersion: necsora.com/v0
 kind: Component
 metadata:
   name: necsora-identity
-  version: 0.12.0
+  version: 0.13.0
   description: "Users, roles and agent clients per tenant, linked to an external identity provider"
   license: AGPL-3.0-only
   repository: https://github.com/Necsora-community/necsora-identity
@@ -10,7 +10,7 @@ metadata:
   maturity: experimental
 
 runtime:
-  image: ghcr.io/necsora-community/necsora-identity:0.12.0
+  image: ghcr.io/necsora-community/necsora-identity:0.13.0
   port: 8080
 
 provides:
@@ -128,7 +128,7 @@ agent:
     group, whose members hold all its permissions, and a users group. A group can inherit from
     another (addInheritedGroup): its members then belong to the other too, not the reverse. Each
     tenant has a menu, a tree of items with a URL; an item is seen by the holders of its roles
-    (addMenuItemRole), and getSubjectMenu returns what a user or agent sees. Every call names the application tenant in
+    (addMenuItemRole), and getSubjectMenu returns what a user or agent sees. Installing this component gives a tenant the menu admin, seen by the holders of the role administrator, which the admin group of necsora-identity has. Every call names the application tenant in
     the path (/v1/tenants/{tenantId}/...), chosen by the calling application; a tenant needs
     no setup, it exists as soon as something is stored under it. uninstallModule closes a
     tenant and keeps its data (purge=true deletes it); installModule opens it again. Use it to resolve an

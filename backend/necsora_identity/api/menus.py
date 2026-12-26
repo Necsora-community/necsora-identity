@@ -71,6 +71,7 @@ class MenuItemOut(CamelModel):
     url: str | None
     position: int
     role_ids: list[str]
+    predefined: bool = Field(description="A default item: only notes and position can change")
 
 
 class MenuTree(CamelModel):
@@ -99,6 +100,7 @@ def _out(item: MenuItem, roles: dict[str, list[str]]) -> MenuItemOut:
         url=item.url,
         position=item.position,
         role_ids=roles.get(item.id, []),
+        predefined=item.predefined,
     )
 
 
@@ -170,7 +172,7 @@ def update_menu_item(
     bus: BusDep,
 ) -> MenuItemOut:
     """Requires scope `necsora-identity:admin`, or being in identity's `admin` group. Only the
-    fields sent change."""
+    fields sent change. Of a predefined item only `notes` and `position` can change."""
     changes = body.model_dump(include=body.model_fields_set)
     item = menus.update(session, bus, tenant, menu_item_id, changes)
     session.commit()
@@ -192,7 +194,7 @@ def delete_menu_item(
     bus: BusDep,
 ) -> Response:
     """Requires scope `necsora-identity:admin`, or being in identity's `admin` group. An item
-    with items under it cannot be deleted."""
+    with items under it cannot be deleted, nor can a predefined item."""
     menus.delete_item(session, bus, tenant, menu_item_id)
     session.commit()
     logger.info("Menu item deleted", extra={"menuItemId": menu_item_id})
@@ -215,9 +217,10 @@ def add_menu_item_role(
     bus: BusDep,
 ) -> MenuItemOut:
     """Requires scope `necsora-identity:admin`, or being in identity's `admin` group. Safe to
-    repeat."""
+    repeat. The roles of a predefined item cannot be changed."""
     lock_tenant(session, tenant.customer_id, tenant.id)
     item = menus.get_item(session, tenant, menu_item_id)
+    menus.check_not_default(item)
     # Locked, so that the role cannot be deleted in the meantime.
     permissions.get_role(session, tenant, role_id, lock=True)
     menus.add_role(session, bus, tenant, item, role_id)
@@ -241,9 +244,10 @@ def remove_menu_item_role(
     bus: BusDep,
 ) -> Response:
     """Requires scope `necsora-identity:admin`, or being in identity's `admin` group. Safe to
-    repeat."""
+    repeat. The roles of a predefined item cannot be changed."""
     lock_tenant(session, tenant.customer_id, tenant.id)
     item = menus.get_item(session, tenant, menu_item_id)
+    menus.check_not_default(item)
     permissions.get_role(session, tenant, role_id)
     menus.remove_role(session, bus, tenant, item, role_id)
     session.commit()

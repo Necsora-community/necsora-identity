@@ -9,7 +9,7 @@ from necsora_core.events import EventBus
 from sqlalchemy import Engine, delete
 from sqlalchemy.orm import Session
 
-from . import COMPONENT, __version__, modules
+from . import COMPONENT, __version__, default_menu, modules
 from .models import (
     AgentClient,
     Group,
@@ -57,6 +57,7 @@ def _purge(session: Session, tenant: Tenant) -> None:
 def make_installation(engine: Engine, bus: EventBus) -> ModuleInstallation:
     def on_install(session: Session, tenant: Tenant, previous_version: str | None) -> None:
         modules.set_up_groups(session, bus, tenant, COMPONENT, [])  # admin and users
+        default_menu.set_up(session, bus, tenant)
 
     return ModuleInstallation(
         engine,

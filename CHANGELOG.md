@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.13.0] - 2026-12-26
+
+### Added
+- Default menu (migration `0013`): installing identity in a tenant creates `admin` and an item for each administration area, seen through the predefined role `administrator`, given to identity's `admin` group. A tenant installed earlier gets it when 0.13 is installed
+- Menu items have `predefined`; on those, changing description, URL, parent or roles and deleting are refused
+
+### Changed
+- Members of identity's `admin` group now see the default menu
+
 ## [0.12.0] - 2026-12-24
 
 ### Added

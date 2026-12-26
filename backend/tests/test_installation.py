@@ -81,8 +81,10 @@ def test_purge_deletes_roles_and_declarations_of_that_tenant_only(client, auth):
     client.delete(f"{BASE}/installation?purge=true", headers=headers)
     client.put(f"{BASE}/installation", json={}, headers=headers)
 
+    left = client.get(f"{BASE}/roles", headers=headers).json()["items"]
+    assert [r["name"] for r in left] == ["administrator"]  # identity's own, created again
+    assert client.get(f"{BASE}/permissions", headers=headers).json()["items"] == []
     for path in ("roles", "permissions"):
-        assert client.get(f"{BASE}/{path}", headers=headers).json()["items"] == []
         assert len(client.get(f"{other}/{path}", headers=headers).json()["items"]) == 1
 
 
@@ -143,5 +145,6 @@ def test_purge_deletes_menus_of_that_tenant_only(client, auth):
     assert client.delete(f"{BASE}/installation?purge=true", headers=headers).status_code == 204
     client.put(f"{BASE}/installation", json={}, headers=headers)
 
-    assert client.get(f"{BASE}/menu-items", headers=headers).json()["items"] == []
+    left = client.get(f"{BASE}/menu-items", headers=headers).json()["items"]
+    assert len(left) == 7 and all(i["predefined"] for i in left)  # the default menu, again
     assert len(client.get(f"{other}/menu-items", headers=headers).json()["items"]) == 2

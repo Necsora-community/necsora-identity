@@ -351,3 +351,31 @@ def test_menu_items_publish_events(client, auth):
         assert "notes" not in event["data"]
         schema = EVENTS_DIR / f"menu-item.{name}.json"
         jsonschema.validate(event["data"], json.loads(schema.read_text(encoding="utf-8")))
+
+
+def test_installing_publishes_the_default_menu_once(client, auth):
+    headers = auth(auth.READ, auth.ADMIN)
+    base = "/v1/tenants/fit-point"
+
+    def events():
+        return [
+            e
+            for e in published_events(client)
+            if e["type"].split(".", 3)[3].startswith(("role.", "menu-item."))
+        ]
+
+    client.put(f"{base}/installation", json={}, headers=headers)
+    assert wait_until(lambda: len(events()) == 9)
+    names = [e["type"].split(".", 3)[3] for e in events()]
+    assert names == ["role.created", "role.assigned"] + ["menu-item.created"] * 7
+    role = events()[0]["data"]["roleId"]
+    for name, event in zip(names, events(), strict=True):
+        schema = json.loads((EVENTS_DIR / f"{name}.json").read_text(encoding="utf-8"))
+        jsonschema.validate(event["data"], schema)
+        if name == "menu-item.created":
+            assert event["data"]["roleIds"] == [role]
+
+    client.delete(f"{base}/installation", headers=headers)
+    client.put(f"{base}/installation", json={}, headers=headers)
+    time.sleep(0.3)
+    assert len(events()) == 9

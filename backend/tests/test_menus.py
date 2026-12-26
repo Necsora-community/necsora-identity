@@ -316,11 +316,13 @@ def test_ancestors_are_shown_without_url(menu, roles, make):
     ]
 
 
-def test_admin_membership_alone_adds_nothing(client, headers, menu, make, two):
-    client.put(f"{T}/installation", json={}, headers=headers)
+def test_admin_membership_alone_adds_nothing(menu, roles, make, two):
+    """Of another module: identity's admin group holds the role of the default menu."""
+    path = f"{T}/modules/billing/groups"
+    body = {"groups": []}
+    response = menu.client.put(path, json=body, headers=roles.setup_headers)
     user = make.user()
-    groups = client.get(f"{T}/groups", headers=headers).json()["items"]
-    make.add(next(g["id"] for g in groups if g["name"] == "admin"), user)
+    make.add(next(g["id"] for g in response.json()["items"] if g["name"] == "admin"), user)
     assert menu.seen(user) == []
 
 

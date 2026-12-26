@@ -271,7 +271,10 @@ class MenuItem(Base):
     """A node of a tenant's menu."""
 
     __tablename__ = "menu_items"
-    __table_args__ = (Index("ix_menu_items_parent", "customer_id", "tenant_id", "parent_id"),)
+    __table_args__ = (
+        Index("ix_menu_items_parent", "customer_id", "tenant_id", "parent_id"),
+        Index("uq_menu_items_default", "customer_id", "tenant_id", "default_key", unique=True),
+    )
 
     id: Mapped[str] = mapped_column(String(26), primary_key=True)
     customer_id: Mapped[str] = mapped_column(String(64))
@@ -282,6 +285,12 @@ class MenuItem(Base):
     url: Mapped[str | None] = mapped_column(String(2000))
     position: Mapped[int]  # among the items with the same parent
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    # Set only on the default items, which the installation creates.
+    default_key: Mapped[str | None] = mapped_column(String(64))
+
+    @property
+    def predefined(self) -> bool:
+        return bool(self.default_key)
 
 
 class MenuItemRole(Base):

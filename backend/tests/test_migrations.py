@@ -37,7 +37,7 @@ def test_migrations_are_idempotent(client):
     run_migrations(engine)  # already applied at startup: must be a no-op
     with engine.connect() as connection:
         version = connection.execute(text("SELECT version_num FROM alembic_version")).scalar()
-    assert version == "0012"
+    assert version == "0013"
 
 
 def test_dropping_the_fixed_roles_keeps_the_users(settings):

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: necsora-identity
-  version: 0.12.0
+  version: 0.13.0
   description: Organizations, users, roles and agent clients of a Necsora installation, linked to an external identity
     provider
   license:
@@ -2831,7 +2831,7 @@ paths:
       description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Only
         the
 
-        fields sent change.'
+        fields sent change. Of a predefined item only `notes` and `position` can change.'
       operationId: updateMenuItem
       security:
       - HTTPBearer: []
@@ -2882,7 +2882,7 @@ paths:
       summary: Delete a menu item
       description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. An item
 
-        with items under it cannot be deleted.'
+        with items under it cannot be deleted, nor can a predefined item.'
       operationId: deleteMenuItem
       security:
       - HTTPBearer: []
@@ -2923,7 +2923,7 @@ paths:
       description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Safe
         to
 
-        repeat.'
+        repeat. The roles of a predefined item cannot be changed.'
       operationId: addMenuItemRole
       security:
       - HTTPBearer: []
@@ -2974,7 +2974,7 @@ paths:
       description: 'Requires scope `necsora-identity:admin`, or being in identity''s `admin` group. Safe
         to
 
-        repeat.'
+        repeat. The roles of a predefined item cannot be changed.'
       operationId: removeMenuItemRole
       security:
       - HTTPBearer: []
@@ -4014,6 +4014,9 @@ components:
           items:
             type: string
           type: array
+        predefined:
+          type: boolean
+          description: 'A default item: only notes and position can change'
       type: object
       required:
       - id
@@ -4023,6 +4026,7 @@ components:
       - url
       - position
       - roleIds
+      - predefined
     MenuItemUpdate:
       properties:
         description:
