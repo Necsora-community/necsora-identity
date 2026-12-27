@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **Breaking (database):** the fields with a finite set of values (user and agent client status, member and subject type, permission kind) reference domain tables `enum_<domain>`, with code, descriptions (also Italian and English) and validity dates. The API does not change
+
+### Upgrading
+Back up the database and stop the component: migration `0015` runs at startup and keeps the values. It stops if a row holds a value that is not in its domain. `alembic downgrade 0014` goes back.
+
 ## [0.14.0] - 2026-12-27
 
 ### Added
