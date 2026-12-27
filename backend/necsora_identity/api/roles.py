@@ -335,7 +335,8 @@ def assign_role(
         # Someone else made the same assignment, or deleted the role, in the meantime.
         session.rollback()
         permissions.get_role(session, tenant, role_id)
-        assignment = session.get(RoleAssignment, (role_id, subject_id))
+        role = permissions.get_role(session, tenant, role_id)
+        assignment = permissions.find_assignment(session, role, subject_id)
         if assignment is None:
             raise
     return assignment
@@ -381,7 +382,7 @@ def list_role_assignments(
 ) -> AssignmentPage:
     """Requires scope `necsora-identity:read`, or being in identity's `admin` group."""
     role = permissions.get_role(session, tenant, role_id)
-    query = select(RoleAssignment).where(RoleAssignment.role_id == role.id)
+    query = select(RoleAssignment).where(RoleAssignment.id_roles == role.id_roles)
     rows, next_cursor = paginate(session, query, limit, cursor, RoleAssignment.subject_id)
     return AssignmentPage(
         items=[AssignmentOut.model_validate(r) for r in rows], next_cursor=next_cursor

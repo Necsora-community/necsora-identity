@@ -62,7 +62,10 @@ def publish(
 
 
 def get_role(session: Session, tenant: Tenant, role_id: str, *, lock: bool = False) -> Role:
-    role = session.get(Role, role_id, with_for_update=lock or None)
+    query = select(Role).where(Role.id == role_id)
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    role = session.scalar(query)
     if role is None or (role.customer_id, role.tenant_id) != tenant.key:
         raise NotFound(f"Role {role_id} does not exist")
     return role
@@ -102,11 +105,11 @@ def declared(session: Session, tenant: Tenant, module: str | None = None) -> dic
 
 
 def set_permissions(session: Session, tenant: Tenant, role: Role, refs: set[Ref]) -> None:
-    session.execute(delete(RolePermission).where(RolePermission.role_id == role.id))
+    session.execute(delete(RolePermission).where(RolePermission.id_roles == role.id_roles))
     for ref in sorted(refs):
         session.add(
             RolePermission(
-                role_id=role.id,
+                id_roles=role.id_roles,
                 customer_id=tenant.customer_id,
                 tenant_id=tenant.id,
                 **ref._asdict(),
@@ -142,8 +145,8 @@ def delete_role(session: Session, bus: EventBus, tenant: Tenant, role: Role) -> 
     assignments, nothing is published."""
     profiles.remove_role_everywhere(session, bus, tenant, role.id)
     menus.remove_role_everywhere(session, bus, tenant, role.id)
-    session.execute(delete(RoleAssignment).where(RoleAssignment.role_id == role.id))
-    session.execute(delete(RolePermission).where(RolePermission.role_id == role.id))
+    session.execute(delete(RoleAssignment).where(RoleAssignment.id_roles == role.id_roles))
+    session.execute(delete(RolePermission).where(RolePermission.id_roles == role.id_roles))
     if session.execute(delete(Role).where(Role.id == role.id)).rowcount:
         publish(session, bus, tenant, ROLE_DELETED, role.id, {})
 
@@ -220,16 +223,23 @@ def _withdraw(session: Session, bus: EventBus, tenant: Tenant, role: Role) -> No
 # ---- Assignments --------------------------------------------------------------------------
 
 
+def find_assignment(session: Session, role: Role, subject_id: str) -> RoleAssignment | None:
+    query = select(RoleAssignment).where(
+        RoleAssignment.id_roles == role.id_roles, RoleAssignment.subject_id == subject_id
+    )
+    return session.scalar(query)
+
+
 def assign(
     session: Session, bus: EventBus, tenant: Tenant, role: Role, subject_id: str
 ) -> RoleAssignment:
     subject_type, subject = groups.find_subject(session, tenant, subject_id, lock=True)
     if subject_type != "group" and subject.status != "active":
         raise Conflict("Only an active user or agent can be given a role")
-    if existing := session.get(RoleAssignment, (role.id, subject_id)):
+    if existing := find_assignment(session, role, subject_id):
         return existing
     assignment = RoleAssignment(
-        role_id=role.id,
+        id_roles=role.id_roles,
         subject_id=subject_id,
         subject_type=subject_type,
         customer_id=tenant.customer_id,
@@ -237,18 +247,19 @@ def assign(
         assigned_at=now(),
     )
     session.add(assignment)
+    session.flush()
     _publish_assignment(session, bus, tenant, ROLE_ASSIGNED, assignment)
     return assignment
 
 
 def unassign(session: Session, bus: EventBus, tenant: Tenant, role: Role, subject_id: str) -> None:
     groups.find_subject(session, tenant, subject_id)
-    assignment = session.get(RoleAssignment, (role.id, subject_id))
+    assignment = find_assignment(session, role, subject_id)
     if assignment is None:
         return
     removed = session.execute(
         delete(RoleAssignment).where(
-            RoleAssignment.role_id == role.id, RoleAssignment.subject_id == subject_id
+            RoleAssignment.id_roles == role.id_roles, RoleAssignment.subject_id == subject_id
         )
     ).rowcount
     if removed:

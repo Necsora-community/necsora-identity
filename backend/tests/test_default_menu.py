@@ -1,7 +1,7 @@
 """The menu `admin` that installing identity gives a tenant, and its administrator role."""
 
 import pytest
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 from test_events import published_events, wait_until
 from test_groups import T
@@ -154,8 +154,8 @@ def test_reinstalling_restores_altered_default_items(installed, client, headers,
     before = menu.tree()
     top, users, agents = before[:3]
     with Session(client.app.state.engine) as session, session.begin():
-        item = session.get(MenuItem, users["id"])
-        item.description, item.url, item.parent_id = "old", "/old", None
+        item = session.scalar(select(MenuItem).where(MenuItem.id == users["id"]))
+        item.description, item.url, item.id_menu_items_parent = "old", "/old", None
         session.execute(delete(MenuItemRole).where(MenuItemRole.menu_item_id == agents["id"]))
 
     def updated():
@@ -208,7 +208,7 @@ def test_a_full_tenant_still_gets_the_menu(installed, client, headers, menu):
     forget_default_menu(client)
     first = menu.item("own")
     with Session(client.app.state.engine) as session, session.begin():
-        model = session.get(MenuItem, first)
+        model = session.scalar(select(MenuItem).where(MenuItem.id == first))
         session.add_all(
             MenuItem(
                 id=f"{n:026}",

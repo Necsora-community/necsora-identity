@@ -15,7 +15,12 @@ from sqlalchemy.orm import Session
 from . import COMPONENT
 from .api.common import in_tenant, now
 from .db import lock_tenant
-from .models import MenuItem, MenuItemRole
+from .models import (
+    MenuItem,
+    MenuItemRole,
+    Role,
+    key_of,
+)
 
 CREATED = f"com.necsora.{COMPONENT}.menu-item.created"
 UPDATED = f"com.necsora.{COMPONENT}.menu-item.updated"
@@ -30,7 +35,7 @@ MAX_POSITION = 1_000_000
 
 
 def get_item(session: Session, tenant: Tenant, item_id: str) -> MenuItem:
-    item = session.get(MenuItem, item_id)
+    item = session.scalar(select(MenuItem).where(MenuItem.id == item_id))
     if item is None or (item.customer_id, item.tenant_id) != tenant.key:
         raise NotFound(f"Menu item {item_id} does not exist")
     return item
@@ -118,7 +123,7 @@ def insert_default(
         customer_id=tenant.customer_id,
         tenant_id=tenant.id,
         default_key=default_key,
-        parent_id=parent_id,
+        id_menu_items_parent=_parent_key(parent_id),
         description=description,
         url=url,
         position=position,
@@ -126,7 +131,7 @@ def insert_default(
     )
     session.add(item)
     session.flush()
-    session.add(_link(tenant, item.id, role_id))
+    session.add(_link(tenant, item, role_id))
     session.flush()
     _publish_state(session, bus, tenant, CREATED, item)
     return item
@@ -140,12 +145,13 @@ def restore_default(
     relink = roles_of(session, tenant, item.id).get(item.id, []) != [role_id]
     if not changed and not relink:
         return
-    for name, value in changed.items():
-        setattr(item, name, value)
+    _apply(item, changed)
     if relink:
-        session.execute(delete(MenuItemRole).where(MenuItemRole.menu_item_id == item.id))
-        session.add(_link(tenant, item.id, role_id))
-    session.flush()
+        session.execute(
+            delete(MenuItemRole).where(MenuItemRole.id_menu_items == item.id_menu_items)
+        )
+        session.add(_link(tenant, item, role_id))
+    _save(session, item)
     _publish_state(session, bus, tenant, UPDATED, item)
 
 
@@ -236,7 +242,7 @@ def create(
         id=new_ulid(),
         customer_id=tenant.customer_id,
         tenant_id=tenant.id,
-        parent_id=parent_id,
+        id_menu_items_parent=_parent_key(parent_id),
         description=description,
         notes=notes,
         url=url,
@@ -263,9 +269,8 @@ def update(
     if parent_id := changed.get("parent_id"):
         height = _height(_children(session, tenant), item.id)
         _check_levels(session, tenant, parent_id, height, moved=item.id)
-    for name, value in changed.items():
-        setattr(item, name, value)
-    session.flush()
+    _apply(item, changed)
+    _save(session, item)
     _publish_state(session, bus, tenant, UPDATED, item)
     return item
 
@@ -277,7 +282,7 @@ def delete_item(session: Session, bus: EventBus, tenant: Tenant, item_id: str) -
     child = select(MenuItem.id).where(in_tenant(MenuItem, tenant), MenuItem.parent_id == item.id)
     if session.scalar(child.limit(1)):
         raise Conflict("Move or delete the items under this one first")
-    session.execute(delete(MenuItemRole).where(MenuItemRole.menu_item_id == item.id))
+    session.execute(delete(MenuItemRole).where(MenuItemRole.id_menu_items == item.id_menu_items))
     session.delete(item)
     _publish(session, bus, tenant, DELETED, item.id, {})
 
@@ -285,20 +290,45 @@ def delete_item(session: Session, bus: EventBus, tenant: Tenant, item_id: str) -
 # ---- Roles --------------------------------------------------------------------------------
 
 
-def _link(tenant: Tenant, item_id: str, role_id: str) -> MenuItemRole:
+def _parent_key(parent_id: str | None):
+    return key_of(MenuItem, parent_id) if parent_id else None
+
+
+def _apply(item: MenuItem, changed: dict) -> None:
+    for name, value in changed.items():
+        if name == "parent_id":
+            item.id_menu_items_parent = _parent_key(value)
+        else:
+            setattr(item, name, value)
+
+
+def _save(session: Session, item: MenuItem) -> None:
+    session.flush()
+    session.expire(item, ["parent_id"])  # read again from the new reference
+
+
+def _link(tenant: Tenant, item: MenuItem, role_id: str) -> MenuItemRole:
     return MenuItemRole(
-        menu_item_id=item_id,
-        role_id=role_id,
+        id_menu_items=item.id_menu_items,
+        id_roles=key_of(Role, role_id),
         customer_id=tenant.customer_id,
         tenant_id=tenant.id,
     )
 
 
+def has_role(session: Session, item: MenuItem, role_id: str) -> bool:
+    query = select(MenuItemRole.id_menu_item_roles).where(
+        MenuItemRole.id_menu_items == item.id_menu_items,
+        MenuItemRole.id_roles == key_of(Role, role_id),
+    )
+    return session.scalar(query) is not None
+
+
 def add_role(session: Session, bus: EventBus, tenant: Tenant, item: MenuItem, role_id: str) -> None:
     """``role_id`` must be a role of the tenant, and the tenant lock already taken."""
-    if session.get(MenuItemRole, (item.id, role_id)):
+    if has_role(session, item, role_id):
         return
-    session.add(_link(tenant, item.id, role_id))
+    session.add(_link(tenant, item, role_id))
     session.flush()
     _publish_state(session, bus, tenant, UPDATED, item)
 
@@ -308,7 +338,8 @@ def remove_role(
 ) -> None:
     removed = session.execute(
         delete(MenuItemRole).where(
-            MenuItemRole.menu_item_id == item.id, MenuItemRole.role_id == role_id
+            MenuItemRole.id_menu_items == item.id_menu_items,
+            MenuItemRole.id_roles == key_of(Role, role_id),
         )
     ).rowcount
     if removed:
@@ -319,7 +350,7 @@ def remove_role_everywhere(session: Session, bus: EventBus, tenant: Tenant, role
     """For a deleted role: it leaves every menu item."""
     query = (
         select(MenuItem)
-        .join(MenuItemRole, MenuItemRole.menu_item_id == MenuItem.id)
+        .join(MenuItemRole, MenuItemRole.id_menu_items == MenuItem.id_menu_items)
         .where(in_tenant(MenuItemRole, tenant), MenuItemRole.role_id == role_id)
     )
     for item in list(session.scalars(query.order_by(MenuItem.id))):

@@ -134,14 +134,20 @@ class AgentClientPage(CamelModel):
 
 
 def _user(session: Session, tenant: Tenant, user_id: str, *, lock: bool = False) -> User:
-    user = session.get(User, user_id, with_for_update=lock or None)
+    query = select(User).where(User.id == user_id)
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    user = session.scalar(query)
     if user is None or (user.customer_id, user.tenant_id) != tenant.key:
         raise NotFound(f"User {user_id} does not exist")
     return user
 
 
 def _client(session: Session, tenant: Tenant, client_id: str, *, lock: bool = False) -> AgentClient:
-    client = session.get(AgentClient, client_id, with_for_update=lock or None)
+    query = select(AgentClient).where(AgentClient.id == client_id)
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    client = session.scalar(query)
     if client is None or (client.customer_id, client.tenant_id) != tenant.key:
         raise NotFound(f"Agent client {client_id} does not exist")
     return client
@@ -372,7 +378,7 @@ def deactivate_user(
     for client in session.scalars(
         select(AgentClient).where(
             in_tenant(AgentClient, tenant),
-            AgentClient.owner_user_id == user.id,
+            AgentClient.id_users == user.id_users,
             AgentClient.status == "active",
         )
     ):
@@ -446,7 +452,7 @@ def register_agent_client(
         id=new_ulid(),
         customer_id=tenant.customer_id,
         tenant_id=tenant.id,
-        owner_user_id=owner.id,
+        id_users=owner.id_users,
         name=body.name,
         description=body.description,
         scopes=body.scopes,

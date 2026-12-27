@@ -42,6 +42,13 @@ Changes to authentication, permissions, tenant isolation, destructive migrations
 - Disable security controls to make something work.
 - Use production credentials or copy production data.
 
+## Database tables
+
+- The primary key of every table is `id_<table name>`, filled by a database sequence. Natural or composite keys become unique constraints.
+- Column names are in English. A foreign key references the primary key of the other table and has its name, `id_<table name>`.
+- Every table records who inserted and who last modified each row: `created_by` and `updated_by`.
+- The identifiers of the API stay in their own columns (`user_id`, `group_id`): write references with `key_of`.
+
 ## About this project
 
 The directory of the people and agents of an application, and what each may do (users, agent clients, groups, roles, profiles, menus). See `README.md`.

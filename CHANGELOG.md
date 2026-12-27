@@ -9,6 +9,13 @@ All notable changes to this project are documented here. The format follows
 ### Added
 - `AGENTS.md` and `CLAUDE.md`: instructions for agents, following the Necsora development standards
 
+### Changed
+- **Breaking (database):** every table has the primary key `id_<table>` from a sequence, `created_by` and `updated_by`. Foreign keys reference that key and have its name. The identifiers of the API and of the events are unchanged, now in columns such as `user_id` and `group_id`
+- Requires necsora-core 0.8.0
+
+### Upgrading
+Back up the database and stop the component: migration `0014` rebuilds every table and keeps its rows, and it runs at startup. `alembic downgrade 0013` goes back. Rows written before have `system:migration` as author.
+
 ## [0.13.0] - 2026-12-26
 
 ### Added

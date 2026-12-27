@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from .. import permissions, profiles
-from ..models import Profile, ProfileAssignment, ProfileRole
+from ..models import Profile, ProfileAssignment
 from .access import ManageAccess, ReadAccess
 from .common import (
     BusDep,
@@ -253,7 +253,7 @@ def add_profile_role(
         session.rollback()
         profile = profiles.get_profile(session, tenant, profile_id)
         permissions.get_role(session, tenant, role_id)
-        if session.get(ProfileRole, (profile_id, role_id)) is None:
+        if not profiles.has_role(session, profile, role_id):
             raise
     return _out(session, [profile])[0]
 
@@ -307,7 +307,8 @@ def assign_profile(
         # Someone else made the same assignment, or deleted the profile, in the meantime.
         session.rollback()
         profiles.get_profile(session, tenant, profile_id)
-        assignment = session.get(ProfileAssignment, (profile_id, subject_id))
+        profile = profiles.get_profile(session, tenant, profile_id)
+        assignment = profiles.find_assignment(session, profile, subject_id)
         if assignment is None:
             raise
     return assignment
@@ -353,7 +354,7 @@ def list_profile_assignments(
 ) -> ProfileAssignmentPage:
     """Requires scope `necsora-identity:read`, or being in identity's `admin` group."""
     profile = profiles.get_profile(session, tenant, profile_id)
-    query = select(ProfileAssignment).where(ProfileAssignment.profile_id == profile.id)
+    query = select(ProfileAssignment).where(ProfileAssignment.id_profiles == profile.id_profiles)
     rows, next_cursor = paginate(session, query, limit, cursor, ProfileAssignment.subject_id)
     return ProfileAssignmentPage(
         items=[ProfileAssignmentOut.model_validate(r) for r in rows], next_cursor=next_cursor
