@@ -48,6 +48,7 @@ Changes to authentication, permissions, tenant isolation, destructive migrations
 - Column names are in English. A foreign key references the primary key of the other table and has its name, `id_<table name>`.
 - Every table records who inserted and who last modified each row: `created_by` and `updated_by`.
 - The identifiers of the API stay in their own columns (`user_id`, `group_id`): write references with `key_of`.
+- A field with a finite set of values references a domain table `enum_<domain>` (`code`, `description`, `description_it`, `description_en`, `valid_from`, `valid_to`): use `domain_table` and `domain_field` from `domains.py`, and add values with a migration.
 
 ## About this project
 

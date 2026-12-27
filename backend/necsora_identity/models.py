@@ -18,6 +18,8 @@ from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import DeclarativeBase, Mapped, aliased, column_property, mapped_column
 from sqlalchemy.types import TypeDecorator
 
+from .domains import domain_field, domain_table
+
 
 class UTCDateTime(TypeDecorator[datetime]):
     """Timezone-aware datetime stored in UTC, returned as UTC on every database."""
@@ -58,6 +60,14 @@ MEMBER_TYPES = ("user", "agent")
 # (the `tid` claim), the tenant from the path. They are always used together.
 
 
+# Domain tables: the values a field can take (see domains.py).
+EnumUserStatus = domain_table(Base, "user_status")
+EnumAgentClientStatus = domain_table(Base, "agent_client_status")
+EnumMemberType = domain_table(Base, "member_type")
+EnumSubjectType = domain_table(Base, "subject_type")
+EnumPermissionKind = domain_table(Base, "permission_kind")
+
+
 class User(Base):
     """A person in one tenant.
 
@@ -79,7 +89,9 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(320))
     display_name: Mapped[str] = mapped_column(String(200))
     external_subject: Mapped[str | None] = mapped_column(String(200))
-    status: Mapped[str] = mapped_column(String(12), default="active")  # USER_STATUSES
+    id_enum_user_status: Mapped[int] = mapped_column(
+        ForeignKey("enum_user_status.id_enum_user_status")
+    )
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
     deactivated_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     created_by, updated_by = authorship_columns()
@@ -106,7 +118,9 @@ class AgentClient(Base):
     name: Mapped[str] = mapped_column(String(100))
     description: Mapped[str | None] = mapped_column(Text)
     scopes: Mapped[list[str]] = mapped_column(JSON, default=list)
-    status: Mapped[str] = mapped_column(String(12), default="active")  # CLIENT_STATUSES
+    id_enum_agent_client_status: Mapped[int] = mapped_column(
+        ForeignKey("enum_agent_client_status.id_enum_agent_client_status")
+    )
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
     revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     created_by, updated_by = authorship_columns()
@@ -152,7 +166,9 @@ class GroupMember(Base):
     id_group_members = primary_key("group_members")
     id_groups: Mapped[int] = mapped_column(ForeignKey("groups.id_groups"))
     member_id: Mapped[str] = mapped_column(String(26))
-    member_type: Mapped[str] = mapped_column(String(5))  # MEMBER_TYPES
+    id_enum_member_type: Mapped[int] = mapped_column(
+        ForeignKey("enum_member_type.id_enum_member_type")
+    )
     customer_id: Mapped[str] = mapped_column(String(64))
     tenant_id: Mapped[str] = mapped_column(String(64))
     added_at: Mapped[datetime] = mapped_column(UTCDateTime())
@@ -165,7 +181,12 @@ class Permission(Base):
     __tablename__ = "permissions"
     __table_args__ = (
         UniqueConstraint(
-            "customer_id", "tenant_id", "module", "kind", "name", name="uq_permissions"
+            "customer_id",
+            "tenant_id",
+            "module",
+            "id_enum_permission_kind",
+            "name",
+            name="uq_permissions",
         ),
     )
 
@@ -173,7 +194,9 @@ class Permission(Base):
     customer_id: Mapped[str] = mapped_column(String(64))
     tenant_id: Mapped[str] = mapped_column(String(64))
     module: Mapped[str] = mapped_column(String(64))
-    kind: Mapped[str] = mapped_column(String(8))  # function or data
+    id_enum_permission_kind: Mapped[int] = mapped_column(
+        ForeignKey("enum_permission_kind.id_enum_permission_kind")
+    )
     name: Mapped[str] = mapped_column(String(100))
     scope: Mapped[str] = mapped_column(String(100))  # the scope an agent needs
     created_by, updated_by = authorship_columns()
@@ -206,13 +229,17 @@ class RolePermission(Base):
 
     __tablename__ = "role_permissions"
     __table_args__ = (
-        UniqueConstraint("id_roles", "module", "kind", "name", name="uq_role_permissions"),
+        UniqueConstraint(
+            "id_roles", "module", "id_enum_permission_kind", "name", name="uq_role_permissions"
+        ),
     )
 
     id_role_permissions = primary_key("role_permissions")
     id_roles: Mapped[int] = mapped_column(ForeignKey("roles.id_roles"))
     module: Mapped[str] = mapped_column(String(64))
-    kind: Mapped[str] = mapped_column(String(8))
+    id_enum_permission_kind: Mapped[int] = mapped_column(
+        ForeignKey("enum_permission_kind.id_enum_permission_kind")
+    )
     name: Mapped[str] = mapped_column(String(100))
     customer_id: Mapped[str] = mapped_column(String(64))
     tenant_id: Mapped[str] = mapped_column(String(64))
@@ -231,7 +258,9 @@ class RoleAssignment(Base):
     id_role_assignments = primary_key("role_assignments")
     id_roles: Mapped[int] = mapped_column(ForeignKey("roles.id_roles"))
     subject_id: Mapped[str] = mapped_column(String(26))
-    subject_type: Mapped[str] = mapped_column(String(5))  # user, agent or group
+    id_enum_subject_type: Mapped[int] = mapped_column(
+        ForeignKey("enum_subject_type.id_enum_subject_type")
+    )
     customer_id: Mapped[str] = mapped_column(String(64))
     tenant_id: Mapped[str] = mapped_column(String(64))
     assigned_at: Mapped[datetime] = mapped_column(UTCDateTime())
@@ -287,7 +316,9 @@ class ProfileAssignment(Base):
     id_profile_assignments = primary_key("profile_assignments")
     id_profiles: Mapped[int] = mapped_column(ForeignKey("profiles.id_profiles"))
     subject_id: Mapped[str] = mapped_column(String(26))
-    subject_type: Mapped[str] = mapped_column(String(5))  # user, agent or group
+    id_enum_subject_type: Mapped[int] = mapped_column(
+        ForeignKey("enum_subject_type.id_enum_subject_type")
+    )
     customer_id: Mapped[str] = mapped_column(String(64))
     tenant_id: Mapped[str] = mapped_column(String(64))
     assigned_at: Mapped[datetime] = mapped_column(UTCDateTime())
@@ -413,3 +444,13 @@ def key_of(model, public_id: str):
     Empty, so refused by the database, when the row is gone."""
     key = getattr(model, f"id_{model.__table__.name}")
     return select(key).where(model.id == public_id).scalar_subquery()
+
+
+# The fields that take their values from a domain table.
+domain_field(User, "status", EnumUserStatus, default="active")
+domain_field(AgentClient, "status", EnumAgentClientStatus, default="active")
+domain_field(GroupMember, "member_type", EnumMemberType)
+domain_field(Permission, "kind", EnumPermissionKind)
+domain_field(RolePermission, "kind", EnumPermissionKind)
+domain_field(RoleAssignment, "subject_type", EnumSubjectType)
+domain_field(ProfileAssignment, "subject_type", EnumSubjectType)
