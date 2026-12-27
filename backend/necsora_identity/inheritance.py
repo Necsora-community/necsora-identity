@@ -21,7 +21,12 @@ from sqlalchemy.orm import Session
 from . import COMPONENT
 from .api.common import in_tenant, now
 from .db import lock_tenant
-from .models import Group, GroupInheritance, GroupMember
+from .models import (
+    Group,
+    GroupInheritance,
+    GroupMember,
+    key_of,
+)
 
 CREATED = f"com.necsora.{COMPONENT}.group-inheritance.created"
 DELETED = f"com.necsora.{COMPONENT}.group-inheritance.deleted"
@@ -83,8 +88,7 @@ def add(
     """Make ``group_id`` inherit from ``inherited_id``, both groups of the tenant."""
     # Two requests could each pass the checks and together break the rules.
     lock_tenant(session, tenant.customer_id, tenant.id)
-    key = (tenant.customer_id, tenant.id, group_id, inherited_id)
-    if existing := session.get(GroupInheritance, key):
+    if existing := find(session, tenant, group_id, inherited_id):
         return existing
     if group_id == inherited_id:
         raise Conflict("A group cannot inherit from itself")
@@ -98,13 +102,25 @@ def add(
     relation = GroupInheritance(
         customer_id=tenant.customer_id,
         tenant_id=tenant.id,
-        group_id=group_id,
-        inherited_group_id=inherited_id,
+        id_groups=key_of(Group, group_id),
+        id_groups_inherited=key_of(Group, inherited_id),
         created_at=now(),
     )
     session.add(relation)
+    session.flush()
     _publish(session, bus, tenant, CREATED, group_id, inherited_id)
     return relation
+
+
+def find(
+    session: Session, tenant: Tenant, group_id: str, inherited_id: str
+) -> GroupInheritance | None:
+    query = select(GroupInheritance).where(
+        in_tenant(GroupInheritance, tenant),
+        GroupInheritance.id_groups == key_of(Group, group_id),
+        GroupInheritance.id_groups_inherited == key_of(Group, inherited_id),
+    )
+    return session.scalar(query)
 
 
 def remove(
@@ -113,8 +129,8 @@ def remove(
     removed = session.execute(
         delete(GroupInheritance).where(
             in_tenant(GroupInheritance, tenant),
-            GroupInheritance.group_id == group_id,
-            GroupInheritance.inherited_group_id == inherited_id,
+            GroupInheritance.id_groups == key_of(Group, group_id),
+            GroupInheritance.id_groups_inherited == key_of(Group, inherited_id),
         )
     ).rowcount
     if removed:
@@ -188,7 +204,7 @@ def origins_of(session: Session, tenant: Tenant, member_id: str, on: date) -> di
     the groups of the direct additions that put them there."""
     query = (
         select(Group.id)
-        .join(GroupMember, GroupMember.group_id == Group.id)
+        .join(GroupMember, GroupMember.id_groups == Group.id_groups)
         .where(in_tenant(GroupMember, tenant), GroupMember.member_id == member_id, _valid_on(on))
     )
     direct = list(session.scalars(query))

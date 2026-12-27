@@ -2,6 +2,7 @@ from datetime import UTC, date, datetime
 
 from necsora_core import ModuleTables, UsageTables
 from necsora_core.events import EventTables
+from necsora_core.tables import authorship_columns, primary_key
 from sqlalchemy import (
     JSON,
     Date,
@@ -11,9 +12,10 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    select,
 )
 from sqlalchemy.engine import Dialect
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, aliased, column_property, mapped_column
 from sqlalchemy.types import TypeDecorator
 
 
@@ -66,10 +68,12 @@ class User(Base):
     __table_args__ = (
         UniqueConstraint("customer_id", "tenant_id", "email", name="uq_user_email"),
         UniqueConstraint("customer_id", "tenant_id", "external_subject", name="uq_user_subject"),
-        Index("ix_users_tenant", "customer_id", "tenant_id", "id"),
+        Index("ix_users_tenant", "customer_id", "tenant_id", "user_id"),
+        UniqueConstraint("user_id", name="uq_users_user_id"),
     )
 
-    id: Mapped[str] = mapped_column(String(26), primary_key=True)
+    id_users = primary_key("users")
+    id: Mapped[str] = mapped_column("user_id", String(26))  # public identifier
     customer_id: Mapped[str] = mapped_column(String(64))
     tenant_id: Mapped[str] = mapped_column(String(64))
     email: Mapped[str] = mapped_column(String(320))
@@ -78,6 +82,7 @@ class User(Base):
     status: Mapped[str] = mapped_column(String(12), default="active")  # USER_STATUSES
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
     deactivated_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    created_by, updated_by = authorship_columns()
 
 
 class AgentClient(Base):
@@ -89,19 +94,22 @@ class AgentClient(Base):
     __tablename__ = "agent_clients"
     __table_args__ = (
         UniqueConstraint("customer_id", "tenant_id", "name", name="uq_agent_client_name"),
-        Index("ix_agent_clients_tenant", "customer_id", "tenant_id", "id"),
+        Index("ix_agent_clients_tenant", "customer_id", "tenant_id", "agent_client_id"),
+        UniqueConstraint("agent_client_id", name="uq_agent_clients_agent_client_id"),
     )
 
-    id: Mapped[str] = mapped_column(String(26), primary_key=True)
+    id_agent_clients = primary_key("agent_clients")
+    id: Mapped[str] = mapped_column("agent_client_id", String(26))  # public identifier
     customer_id: Mapped[str] = mapped_column(String(64))
     tenant_id: Mapped[str] = mapped_column(String(64))
-    owner_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    id_users: Mapped[int] = mapped_column(ForeignKey("users.id_users"), index=True)  # the owner
     name: Mapped[str] = mapped_column(String(100))
     description: Mapped[str | None] = mapped_column(Text)
     scopes: Mapped[list[str]] = mapped_column(JSON, default=list)
     status: Mapped[str] = mapped_column(String(12), default="active")  # CLIENT_STATUSES
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
     revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    created_by, updated_by = authorship_columns()
 
 
 class Group(Base):
@@ -110,10 +118,12 @@ class Group(Base):
     __tablename__ = "groups"
     __table_args__ = (
         UniqueConstraint("customer_id", "tenant_id", "module", "name_key", name="uq_group_name"),
-        Index("ix_groups_tenant", "customer_id", "tenant_id", "id"),
+        Index("ix_groups_tenant", "customer_id", "tenant_id", "group_id"),
+        UniqueConstraint("group_id", name="uq_groups_group_id"),
     )
 
-    id: Mapped[str] = mapped_column(String(26), primary_key=True)
+    id_groups = primary_key("groups")
+    id: Mapped[str] = mapped_column("group_id", String(26))  # public identifier
     customer_id: Mapped[str] = mapped_column(String(64))
     tenant_id: Mapped[str] = mapped_column(String(64))
     name: Mapped[str] = mapped_column(String(100))
@@ -123,6 +133,7 @@ class Group(Base):
     valid_from: Mapped[date] = mapped_column(Date)
     valid_to: Mapped[date | None] = mapped_column(Date)  # included
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    created_by, updated_by = authorship_columns()
 
     @property
     def predefined(self) -> bool:
@@ -134,28 +145,38 @@ class GroupMember(Base):
 
     __tablename__ = "group_members"
     __table_args__ = (
-        Index("ix_group_members_member", "customer_id", "tenant_id", "member_id", "group_id"),
+        Index("ix_group_members_member", "customer_id", "tenant_id", "member_id", "id_groups"),
+        UniqueConstraint("id_groups", "member_id", name="uq_group_members"),
     )
 
-    group_id: Mapped[str] = mapped_column(ForeignKey("groups.id"), primary_key=True)
-    member_id: Mapped[str] = mapped_column(String(26), primary_key=True)
+    id_group_members = primary_key("group_members")
+    id_groups: Mapped[int] = mapped_column(ForeignKey("groups.id_groups"))
+    member_id: Mapped[str] = mapped_column(String(26))
     member_type: Mapped[str] = mapped_column(String(5))  # MEMBER_TYPES
     customer_id: Mapped[str] = mapped_column(String(64))
     tenant_id: Mapped[str] = mapped_column(String(64))
     added_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    created_by, updated_by = authorship_columns()
 
 
 class Permission(Base):
     """A function or a type of data that a module declared in a tenant."""
 
     __tablename__ = "permissions"
+    __table_args__ = (
+        UniqueConstraint(
+            "customer_id", "tenant_id", "module", "kind", "name", name="uq_permissions"
+        ),
+    )
 
-    customer_id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    module: Mapped[str] = mapped_column(String(64), primary_key=True)
-    kind: Mapped[str] = mapped_column(String(8), primary_key=True)  # function or data
-    name: Mapped[str] = mapped_column(String(100), primary_key=True)
+    id_permissions = primary_key("permissions")
+    customer_id: Mapped[str] = mapped_column(String(64))
+    tenant_id: Mapped[str] = mapped_column(String(64))
+    module: Mapped[str] = mapped_column(String(64))
+    kind: Mapped[str] = mapped_column(String(8))  # function or data
+    name: Mapped[str] = mapped_column(String(100))
     scope: Mapped[str] = mapped_column(String(100))  # the scope an agent needs
+    created_by, updated_by = authorship_columns()
 
 
 class Role(Base):
@@ -164,10 +185,12 @@ class Role(Base):
     __tablename__ = "roles"
     __table_args__ = (
         UniqueConstraint("customer_id", "tenant_id", "module", "name_key", name="uq_role_name"),
-        Index("ix_roles_tenant", "customer_id", "tenant_id", "id"),
+        Index("ix_roles_tenant", "customer_id", "tenant_id", "role_id"),
+        UniqueConstraint("role_id", name="uq_roles_role_id"),
     )
 
-    id: Mapped[str] = mapped_column(String(26), primary_key=True)
+    id_roles = primary_key("roles")
+    id: Mapped[str] = mapped_column("role_id", String(26))  # public identifier
     customer_id: Mapped[str] = mapped_column(String(64))
     tenant_id: Mapped[str] = mapped_column(String(64))
     # The module that declared a predefined role; empty for the tenant's own.
@@ -175,19 +198,25 @@ class Role(Base):
     name: Mapped[str] = mapped_column(String(100))
     name_key: Mapped[str] = mapped_column(String(300))  # name, case-folded
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    created_by, updated_by = authorship_columns()
 
 
 class RolePermission(Base):
     """A permission a role names. It grants nothing while no module declares it."""
 
     __tablename__ = "role_permissions"
+    __table_args__ = (
+        UniqueConstraint("id_roles", "module", "kind", "name", name="uq_role_permissions"),
+    )
 
-    role_id: Mapped[str] = mapped_column(ForeignKey("roles.id"), primary_key=True)
-    module: Mapped[str] = mapped_column(String(64), primary_key=True)
-    kind: Mapped[str] = mapped_column(String(8), primary_key=True)
-    name: Mapped[str] = mapped_column(String(100), primary_key=True)
+    id_role_permissions = primary_key("role_permissions")
+    id_roles: Mapped[int] = mapped_column(ForeignKey("roles.id_roles"))
+    module: Mapped[str] = mapped_column(String(64))
+    kind: Mapped[str] = mapped_column(String(8))
+    name: Mapped[str] = mapped_column(String(100))
     customer_id: Mapped[str] = mapped_column(String(64))
     tenant_id: Mapped[str] = mapped_column(String(64))
+    created_by, updated_by = authorship_columns()
 
 
 class RoleAssignment(Base):
@@ -196,14 +225,17 @@ class RoleAssignment(Base):
     __tablename__ = "role_assignments"
     __table_args__ = (
         Index("ix_role_assignments_subject", "customer_id", "tenant_id", "subject_id"),
+        UniqueConstraint("id_roles", "subject_id", name="uq_role_assignments"),
     )
 
-    role_id: Mapped[str] = mapped_column(ForeignKey("roles.id"), primary_key=True)
-    subject_id: Mapped[str] = mapped_column(String(26), primary_key=True)
+    id_role_assignments = primary_key("role_assignments")
+    id_roles: Mapped[int] = mapped_column(ForeignKey("roles.id_roles"))
+    subject_id: Mapped[str] = mapped_column(String(26))
     subject_type: Mapped[str] = mapped_column(String(5))  # user, agent or group
     customer_id: Mapped[str] = mapped_column(String(64))
     tenant_id: Mapped[str] = mapped_column(String(64))
     assigned_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    created_by, updated_by = authorship_columns()
 
 
 class Profile(Base):
@@ -212,10 +244,12 @@ class Profile(Base):
     __tablename__ = "profiles"
     __table_args__ = (
         UniqueConstraint("customer_id", "tenant_id", "name_key", name="uq_profile_name"),
-        Index("ix_profiles_tenant", "customer_id", "tenant_id", "id"),
+        Index("ix_profiles_tenant", "customer_id", "tenant_id", "profile_id"),
+        UniqueConstraint("profile_id", name="uq_profiles_profile_id"),
     )
 
-    id: Mapped[str] = mapped_column(String(26), primary_key=True)
+    id_profiles = primary_key("profiles")
+    id: Mapped[str] = mapped_column("profile_id", String(26))  # public identifier
     customer_id: Mapped[str] = mapped_column(String(64))
     tenant_id: Mapped[str] = mapped_column(String(64))
     name: Mapped[str] = mapped_column(String(100))
@@ -223,16 +257,22 @@ class Profile(Base):
     valid_from: Mapped[date] = mapped_column(Date)
     valid_to: Mapped[date | None] = mapped_column(Date)  # included
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    created_by, updated_by = authorship_columns()
 
 
 class ProfileRole(Base):
     __tablename__ = "profile_roles"
-    __table_args__ = (Index("ix_profile_roles_role", "role_id"),)
+    __table_args__ = (
+        Index("ix_profile_roles_role", "id_roles"),
+        UniqueConstraint("id_profiles", "id_roles", name="uq_profile_roles"),
+    )
 
-    profile_id: Mapped[str] = mapped_column(ForeignKey("profiles.id"), primary_key=True)
-    role_id: Mapped[str] = mapped_column(ForeignKey("roles.id"), primary_key=True)
+    id_profile_roles = primary_key("profile_roles")
+    id_profiles: Mapped[int] = mapped_column(ForeignKey("profiles.id_profiles"))
+    id_roles: Mapped[int] = mapped_column(ForeignKey("roles.id_roles"))
     customer_id: Mapped[str] = mapped_column(String(64))
     tenant_id: Mapped[str] = mapped_column(String(64))
+    created_by, updated_by = authorship_columns()
 
 
 class ProfileAssignment(Base):
@@ -241,14 +281,17 @@ class ProfileAssignment(Base):
     __tablename__ = "profile_assignments"
     __table_args__ = (
         Index("ix_profile_assignments_subject", "customer_id", "tenant_id", "subject_id"),
+        UniqueConstraint("id_profiles", "subject_id", name="uq_profile_assignments"),
     )
 
-    profile_id: Mapped[str] = mapped_column(ForeignKey("profiles.id"), primary_key=True)
-    subject_id: Mapped[str] = mapped_column(String(26), primary_key=True)
+    id_profile_assignments = primary_key("profile_assignments")
+    id_profiles: Mapped[int] = mapped_column(ForeignKey("profiles.id_profiles"))
+    subject_id: Mapped[str] = mapped_column(String(26))
     subject_type: Mapped[str] = mapped_column(String(5))  # user, agent or group
     customer_id: Mapped[str] = mapped_column(String(64))
     tenant_id: Mapped[str] = mapped_column(String(64))
     assigned_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    created_by, updated_by = authorship_columns()
 
 
 class GroupInheritance(Base):
@@ -257,14 +300,24 @@ class GroupInheritance(Base):
 
     __tablename__ = "group_inheritances"
     __table_args__ = (
-        Index("ix_group_inheritances_inherited", "customer_id", "tenant_id", "inherited_group_id"),
+        Index("ix_group_inheritances_inherited", "customer_id", "tenant_id", "id_groups_inherited"),
+        UniqueConstraint(
+            "customer_id",
+            "tenant_id",
+            "id_groups",
+            "id_groups_inherited",
+            name="uq_group_inheritances",
+        ),
     )
 
-    customer_id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    group_id: Mapped[str] = mapped_column(ForeignKey("groups.id"), primary_key=True)
-    inherited_group_id: Mapped[str] = mapped_column(ForeignKey("groups.id"), primary_key=True)
+    id_group_inheritances = primary_key("group_inheritances")
+    customer_id: Mapped[str] = mapped_column(String(64))
+    tenant_id: Mapped[str] = mapped_column(String(64))
+    id_groups: Mapped[int] = mapped_column(ForeignKey("groups.id_groups"))
+    # the second reference to groups: the inherited one
+    id_groups_inherited: Mapped[int] = mapped_column(ForeignKey("groups.id_groups"))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    created_by, updated_by = authorship_columns()
 
 
 class MenuItem(Base):
@@ -272,14 +325,18 @@ class MenuItem(Base):
 
     __tablename__ = "menu_items"
     __table_args__ = (
-        Index("ix_menu_items_parent", "customer_id", "tenant_id", "parent_id"),
+        Index("ix_menu_items_parent", "customer_id", "tenant_id", "id_menu_items_parent"),
         Index("uq_menu_items_default", "customer_id", "tenant_id", "default_key", unique=True),
+        UniqueConstraint("menu_item_id", name="uq_menu_items_menu_item_id"),
     )
 
-    id: Mapped[str] = mapped_column(String(26), primary_key=True)
+    id_menu_items = primary_key("menu_items")
+    id: Mapped[str] = mapped_column("menu_item_id", String(26))  # public identifier
     customer_id: Mapped[str] = mapped_column(String(64))
     tenant_id: Mapped[str] = mapped_column(String(64))
-    parent_id: Mapped[str | None] = mapped_column(ForeignKey("menu_items.id"))  # None: top level
+    id_menu_items_parent: Mapped[int | None] = mapped_column(
+        ForeignKey("menu_items.id_menu_items")
+    )  # None: top level
     description: Mapped[str] = mapped_column(String(200))
     notes: Mapped[str | None] = mapped_column(String(2000))
     url: Mapped[str | None] = mapped_column(String(2000))
@@ -287,6 +344,7 @@ class MenuItem(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
     # Set only on the default items, which the installation creates.
     default_key: Mapped[str | None] = mapped_column(String(64))
+    created_by, updated_by = authorship_columns()
 
     @property
     def predefined(self) -> bool:
@@ -297,9 +355,61 @@ class MenuItemRole(Base):
     """A role whose holders see a menu item."""
 
     __tablename__ = "menu_item_roles"
-    __table_args__ = (Index("ix_menu_item_roles_role", "role_id"),)
+    __table_args__ = (
+        Index("ix_menu_item_roles_role", "id_roles"),
+        UniqueConstraint("id_menu_items", "id_roles", name="uq_menu_item_roles"),
+    )
 
-    menu_item_id: Mapped[str] = mapped_column(ForeignKey("menu_items.id"), primary_key=True)
-    role_id: Mapped[str] = mapped_column(ForeignKey("roles.id"), primary_key=True)
+    id_menu_item_roles = primary_key("menu_item_roles")
+    id_menu_items: Mapped[int] = mapped_column(ForeignKey("menu_items.id_menu_items"))
+    id_roles: Mapped[int] = mapped_column(ForeignKey("roles.id_roles"))
     customer_id: Mapped[str] = mapped_column(String(64))
     tenant_id: Mapped[str] = mapped_column(String(64))
+    created_by, updated_by = authorship_columns()
+
+
+# ---- Public identifiers of the referenced rows ---------------------------------------------
+# Tables reference each other by primary key; the API and the events speak of the public
+# identifiers. These read-only attributes give them, also inside queries.
+
+
+def _public_id(parent, foreign_key):
+    return column_property(
+        select(parent.id)
+        .where(getattr(parent, f"id_{parent.__table__.name}") == foreign_key)
+        .correlate_except(parent)
+        .scalar_subquery()
+    )
+
+
+AgentClient.owner_user_id = _public_id(User, AgentClient.id_users)
+GroupMember.group_id = _public_id(Group, GroupMember.id_groups)
+RolePermission.role_id = _public_id(Role, RolePermission.id_roles)
+RoleAssignment.role_id = _public_id(Role, RoleAssignment.id_roles)
+ProfileRole.profile_id = _public_id(Profile, ProfileRole.id_profiles)
+ProfileRole.role_id = _public_id(Role, ProfileRole.id_roles)
+ProfileAssignment.profile_id = _public_id(Profile, ProfileAssignment.id_profiles)
+GroupInheritance.group_id = _public_id(Group, GroupInheritance.id_groups)
+MenuItemRole.menu_item_id = _public_id(MenuItem, MenuItemRole.id_menu_items)
+MenuItemRole.role_id = _public_id(Role, MenuItemRole.id_roles)
+
+_inherited, _parent = aliased(Group), aliased(MenuItem)
+GroupInheritance.inherited_group_id = column_property(
+    select(_inherited.id)
+    .where(_inherited.id_groups == GroupInheritance.id_groups_inherited)
+    .correlate_except(_inherited)
+    .scalar_subquery()
+)
+MenuItem.parent_id = column_property(
+    select(_parent.id)
+    .where(_parent.id_menu_items == MenuItem.id_menu_items_parent)
+    .correlate_except(_parent)
+    .scalar_subquery()
+)
+
+
+def key_of(model, public_id: str):
+    """The primary key of the row with that public identifier, to be written in a foreign key.
+    Empty, so refused by the database, when the row is gone."""
+    key = getattr(model, f"id_{model.__table__.name}")
+    return select(key).where(model.id == public_id).scalar_subquery()

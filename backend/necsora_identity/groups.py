@@ -57,7 +57,10 @@ def check_not_predefined(group: Group) -> None:
 
 
 def get_group(session: Session, tenant: Tenant, group_id: str, *, lock: bool = False) -> Group:
-    group = session.get(Group, group_id, with_for_update=lock or None)
+    query = select(Group).where(Group.id == group_id)
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    group = session.scalar(query)
     if group is None or (group.customer_id, group.tenant_id) != tenant.key:
         raise NotFound(f"Group {group_id} does not exist")
     return group
@@ -92,16 +95,23 @@ def find_subject(
             raise NotFound(f"Subject {subject_id} does not exist") from None
 
 
+def _membership(session: Session, group: Group, member_id: str) -> GroupMember | None:
+    query = select(GroupMember).where(
+        GroupMember.id_groups == group.id_groups, GroupMember.member_id == member_id
+    )
+    return session.scalar(query)
+
+
 def add_member(
     session: Session, bus: EventBus, tenant: Tenant, group: Group, member_id: str
 ) -> GroupMember:
     member_type, member = find_member(session, tenant, member_id, lock=True)
     if member.status != "active":
         raise Conflict("Only an active user or agent can be added to a group")
-    if existing := session.get(GroupMember, (group.id, member_id)):
+    if existing := _membership(session, group, member_id):
         return existing
     membership = GroupMember(
-        group_id=group.id,
+        id_groups=group.id_groups,
         member_id=member_id,
         member_type=member_type,
         customer_id=tenant.customer_id,
@@ -109,6 +119,7 @@ def add_member(
         added_at=now(),
     )
     session.add(membership)
+    session.flush()
     _publish_member(session, bus, tenant, MEMBER_ADDED, membership)
     return membership
 
@@ -117,14 +128,14 @@ def remove_member(
     session: Session, bus: EventBus, tenant: Tenant, group: Group, member_id: str
 ) -> None:
     find_member(session, tenant, member_id)
-    membership = session.get(GroupMember, (group.id, member_id))
+    membership = _membership(session, group, member_id)
     if membership is None:
         _check_not_inherited(session, tenant, group, member_id)
         return
     # The row count tells whether this request is the one that removed it.
     removed = session.execute(
         delete(GroupMember).where(
-            GroupMember.group_id == group.id, GroupMember.member_id == member_id
+            GroupMember.id_groups == group.id_groups, GroupMember.member_id == member_id
         )
     ).rowcount
     if removed:
@@ -133,7 +144,7 @@ def remove_member(
 
 def delete_group(session: Session, bus: EventBus, tenant: Tenant, group: Group) -> None:
     """Delete a group and its memberships. Only the deletion of the group is published."""
-    session.execute(delete(GroupMember).where(GroupMember.group_id == group.id))
+    session.execute(delete(GroupMember).where(GroupMember.id_groups == group.id_groups))
     if session.execute(delete(Group).where(Group.id == group.id)).rowcount:
         publish(session, bus, tenant, GROUP_DELETED, group.id, {})
 

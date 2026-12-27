@@ -15,7 +15,12 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from .. import groups, inheritance, permissions
-from ..models import Group, GroupInheritance, GroupMember
+from ..models import (
+    Group,
+    GroupInheritance,
+    GroupMember,
+    key_of,
+)
 from .access import ManageAccess, ReadAccess
 from .common import (
     BusDep,
@@ -318,7 +323,10 @@ def add_group_member(
         # Someone else added the same member, or deleted the group, in the meantime.
         session.rollback()
         groups.get_group(session, tenant, group_id)
-        membership = session.get(GroupMember, (group_id, member_id))
+        query = select(GroupMember).where(
+            GroupMember.id_groups == key_of(Group, group_id), GroupMember.member_id == member_id
+        )
+        membership = session.scalar(query)
         if membership is None:
             raise
     return membership
@@ -410,8 +418,7 @@ def add_inherited_group(
         session.rollback()
         groups.get_group(session, tenant, group_id)
         groups.get_group(session, tenant, inherited_group_id)
-        key = (tenant.customer_id, tenant.id, group_id, inherited_group_id)
-        relation = session.get(GroupInheritance, key)
+        relation = inheritance.find(session, tenant, group_id, inherited_group_id)
         if relation is None:
             raise
     return relation
