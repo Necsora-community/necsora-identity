@@ -205,6 +205,29 @@ components:
 copier update
 ```
 
+## Secrets
+
+Passwords, keys and tokens are stored in a secret manager, never in the repository or in `.env` files. The component reads plain environment variables: your secret manager injects them at startup.
+
+Create these secrets for local development:
+
+| Secret | Used by | Example |
+|---|---|---|
+| `DB_URL` | `make dev-secrets` | `sqlite:///./dev.db` or a Postgres URL with its password |
+| `AUTH_MODE` | `make dev-secrets` | `none` locally; `oidc` (with `OIDC_ISSUER_URL`, `OIDC_AUDIENCE`) elsewhere |
+| `POSTGRES_PASSWORD` | `make up-secrets` | a URL-safe random string |
+
+Set `SECRETS_RUN` to the command of your secret manager that runs a program with those variables (as an argument, or exported in your shell):
+
+```bash
+make dev-secrets SECRETS_RUN="<secret-manager run command>"     # without Docker
+make up-secrets SECRETS_RUN="<secret-manager run command>"      # with Docker Compose
+```
+
+Postgres sets its password only when the volume is first created: after changing `POSTGRES_PASSWORD`, run `docker compose down -v` (this deletes the local data).
+
+In CI and production, give the platform its own credentials for the secret manager, with access only to the secrets of this component.
+
 ## License
 
 [GNU AGPL-3.0](LICENSE), with the attribution requirement in [`NOTICE`](NOTICE).
