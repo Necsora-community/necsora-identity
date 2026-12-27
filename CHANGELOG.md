@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-27
+
+### Fixed
+- The Docker image contains `LICENSE` and `NOTICE`, in `/licenses/`
+
 ## [0.15.0] - 2026-12-27
 
 ### Changed

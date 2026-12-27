@@ -10,6 +10,7 @@ RUN pip install --no-cache-dir --prefix=/install ".[otel]"
 FROM python:3.12-slim
 RUN useradd --create-home --uid 10001 app
 COPY --from=build /install /usr/local
+COPY LICENSE NOTICE /licenses/
 USER app
 ARG GIT_COMMIT=unknown
 ENV PORT=8080 \
