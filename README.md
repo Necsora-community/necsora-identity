@@ -183,13 +183,11 @@ cd backend
 DB_URL=postgresql://... alembic revision -m "add something"
 ```
 
-### Spec-driven development (GitHub Spec Kit + TDD)
+### Spec-driven development (GitHub Spec Kit)
 
-```bash
-make spec-init            # AI=claude by default; e.g. make spec-init AI=copilot
-```
+[Spec Kit](https://github.com/github/spec-kit) is set up for Claude Code (`.specify/`, `.claude/skills/`): `/speckit-specify` → `/speckit-plan` → `/speckit-tasks` → `/speckit-implement`. The principles of the project are in `.specify/memory/constitution.md`.
 
-It installs [Spec Kit](https://github.com/github/spec-kit) and the [TDD extension](https://github.com/d0whc3r/spec-kit-tdd), which makes the implementation phase test-first: `/speckit.specify` → `/speckit.plan` → `/speckit.tasks` → `/speckit.tdd.plan` → `/speckit.tdd.run`. The extension is community-maintained: Spec Kit asks for confirmation before installing it.
+Optionally, `make spec-init` adds the [TDD extension](https://github.com/d0whc3r/spec-kit-tdd), which makes the implementation phase test-first. It is community-maintained: Spec Kit asks for confirmation before installing it.
 
 ## Use in a Necsora application
 

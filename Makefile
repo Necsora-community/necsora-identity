@@ -7,7 +7,6 @@ SECRETS_RUN ?=
 # Versions used by `make spec-init`
 SPEC_KIT_VERSION ?= v1.4.7
 SPEC_KIT_TDD_VERSION ?= 2.0.1
-AI ?= claude
 
 install:
 	cd backend && pip install -e ".[dev]"
@@ -41,11 +40,9 @@ up-secrets: check-secrets-run
 check-secrets-run:
 	@test -n '$(SECRETS_RUN)' || { echo 'Set SECRETS_RUN to the run command of your secret manager (see README, "Secrets")'; exit 1; }
 
-# Spec-driven development: GitHub Spec Kit + the TDD extension (d0whc3r/spec-kit-tdd).
+# Spec Kit is already set up (.specify/). This adds the TDD extension (d0whc3r/spec-kit-tdd).
 # Interactive on purpose: review what Spec Kit asks before approving the extension.
 spec-init:
-	uvx --from git+https://github.com/github/spec-kit.git@$(SPEC_KIT_VERSION) \
-		specify init --here --integration $(AI) --script sh
 	uvx --from git+https://github.com/github/spec-kit.git@$(SPEC_KIT_VERSION) \
 		specify extension add tdd --from \
 		https://github.com/d0whc3r/spec-kit-tdd/releases/download/v$(SPEC_KIT_TDD_VERSION)/tdd-$(SPEC_KIT_TDD_VERSION).zip
