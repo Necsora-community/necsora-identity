@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.15.2] - 2026-12-27
+
+### Fixed
+- When the identity provider cannot be reached, requests are refused with 503 instead of 500 or 401 (necsora-core 0.8.1)
+
 ## [0.15.1] - 2026-12-27
 
 ### Fixed
