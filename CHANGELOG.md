@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-27
+
 ### Changed
 - **Breaking (database):** the fields with a finite set of values (user and agent client status, member and subject type, permission kind) reference domain tables `enum_<domain>`, with code, descriptions (also Italian and English) and validity dates. The API does not change
 
