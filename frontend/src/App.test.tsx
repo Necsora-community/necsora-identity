@@ -23,6 +23,7 @@ beforeEach(() => {
     requests.push(request.clone())
     if (request.method !== 'GET') return Response.json({ id: 'u2' }, { status: 201 })
     const path = new URL(request.url).pathname
+    if (path.endsWith('/me/avatar')) return new Response(null, { status: 404 })
     const list = path.endsWith('/groups')
       ? groups
       : path.endsWith('/users')
@@ -107,14 +108,29 @@ it('assigns a profile to a user', async () => {
   )
 })
 
-it('opens the notifications and the account page', () => {
+it('opens the notifications and the profile photo page', async () => {
   render(<App />)
 
   fireEvent.click(screen.getByRole('button', { name: 'Notifiche' }))
   expect(screen.getByText('Nessuna notifica.')).toBeTruthy()
 
   fireEvent.click(screen.getByRole('button', { name: 'Il mio profilo' }))
-  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Il mio profilo')
+  expect(screen.getByRole('button', { name: 'Carica foto' })).toBeTruthy()
+  await vi.waitFor(() => expect(requests.map((r) => r.url)).toContainEqual(expect.stringContaining('/api/identity/v1/me/avatar')))
+})
+
+it('shows the saved photo in the top bar', async () => {
+  const lists = globalThis.fetch
+  vi.stubGlobal('fetch', async (request: Request) =>
+    request.url.endsWith('/me/avatar')
+      ? new Response('png', { headers: { 'Content-Type': 'image/png' } })
+      : lists(request),
+  )
+  render(<App />)
+
+  await vi.waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Il mio profilo' }).querySelector('img')?.src).toMatch(/^data:image\/png/),
+  )
 })
 
 it('creates a menu item and gives it a role', async () => {

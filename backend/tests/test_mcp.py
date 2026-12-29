@@ -50,6 +50,7 @@ def test_tools_match_api_operations(server, auth):
         "createUser", "registerCurrentUser", "listUsers", "getUser", "updateUser", "deactivateUser",
         "registerAgentClient", "listAgentClients", "getAgentClient", "revokeAgentClient",
         "getUsage", "listCalls",
+        "getAvatar", "putAvatar", "deleteAvatar",
         "createGroup", "listGroups", "getGroup",
         "addGroupMember", "removeGroupMember", "listGroupMembers", "listMemberGroups",
         "updateGroup", "deleteGroup",
@@ -72,7 +73,8 @@ def test_tools_match_api_operations(server, auth):
     # account-level one it is only an optional filter
     for name, tool in tools.items():
         required = "tenantId" in tool.input_schema.get("required", [])
-        assert required is (name not in {"getUsage", "listCalls"}), name
+        account = {"getUsage", "listCalls", "getAvatar", "putAvatar", "deleteAvatar"}
+        assert required is (name not in account), name
 
 
 def test_agent_registers_a_person_and_finds_them(server, auth):

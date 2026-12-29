@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { appName } from './app'
-import { initials } from './initials'
+import { initials } from './avatar'
 import { LANGUAGES, useI18n } from './i18n'
 import type { MenuGroup, MenuLink } from './menu'
 import { useTheme } from './theme'
 
-// The page of the signed-in user: reached from the initials and the settings, not from the main menu.
+// The page of the signed-in user: reached from the photo and the settings, not from the main menu.
 export const ACCOUNT_SECTION = 'account'
 
 // The empty page the app opens on: reached again from the name of the app.
@@ -17,14 +17,16 @@ type Props = {
   menu: MenuGroup[]
   active: string
   title: string
+  /** Data URL of the profile photo; the initials are shown without it. */
+  photo: string | null
   onSelect: (id: string) => void
   /** Absent when the app runs without sign-in. */
   onLogout?: () => void
   children: ReactNode
 }
 
-// The frame of the app: top bar (menu, notifications, settings and account) and content area.
-export default function AppShell({ userName, menu, active, title, onSelect, onLogout, children }: Props) {
+// The frame of the app: top bar (menu, notifications, settings and photo) and content area.
+export default function AppShell({ userName, menu, active, title, photo, onSelect, onLogout, children }: Props) {
   const { t, lang, setLang } = useI18n()
   const { theme, setTheme } = useTheme()
   const [open, setOpen] = useState<string | null>(null)
@@ -98,7 +100,7 @@ export default function AppShell({ userName, menu, active, title, onSelect, onLo
       </span>
     )
   }
-  const picture = initials(userName)
+  const picture = photo ? <img className="avatar-img" src={photo} alt="" /> : initials(userName)
 
   return (
     <div className="app">

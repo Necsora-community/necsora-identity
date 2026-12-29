@@ -180,7 +180,7 @@ scope, so list only those.
 ## Frontend
 
 `frontend/` is a React app (Vite) with the screens of this component: users, agents, groups,
-roles, profiles and menu.
+roles, profiles and menu, and the profile photo of the signed-in person.
 
 ```bash
 make frontend-install
