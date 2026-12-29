@@ -19,6 +19,18 @@ class Settings(ComponentSettings):
         default=True, description="Apply database migrations at startup"
     )
 
+    necsora_identity_clerk_secret_key: str = Field(
+        default="", description="Secret key of the Clerk instance; empty = no synchronization"
+    )
+    necsora_identity_clerk_customer: str = Field(
+        default="", description="Customer tenant (the token's `tid`) whose users are synchronized"
+    )
+    necsora_identity_clerk_scopes: str = Field(
+        default="",
+        description="Scopes a role named after them gives to a Clerk account, space separated",
+    )
+    necsora_identity_clerk_api_url: str = "https://api.clerk.com/v1"
+
     @property
     def migrate_on_start(self) -> bool:
         return self.necsora_identity_migrate_on_start
