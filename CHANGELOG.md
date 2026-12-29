@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-29
+
 ### Added
 - Optional synchronization with Clerk: accounts for new users, bans for deactivated ones, and scopes from roles named after them (`NECSORA_IDENTITY_CLERK_*`). It replaces the `clerk-sync` component
 - `role.deleted` events list the users who held the role (`userIds`)
