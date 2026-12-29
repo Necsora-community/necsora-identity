@@ -1,5 +1,6 @@
 import createClient, { type Middleware } from 'openapi-fetch'
 
+import { config } from '../config'
 import type { components, paths as Identity } from './identity'
 
 // Types generated from the OpenAPI files: `make api-types`
@@ -11,11 +12,11 @@ export type AgentClient = components['schemas']['AgentClientOut']
 export type TokenSource = () => Promise<string | null>
 
 /** The application tenant used in the paths of multi-tenant components. */
-export const tenantId = import.meta.env.VITE_TENANT_ID || 'demo'
+export const tenantId = config.tenantId || 'demo'
 
 // Locally /api goes through the Vite proxy to the gateway. When the gateway serves the frontend
 // itself, VITE_API_URL is "/". Each component is under its gateway route.
-const root = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '')
+const root = (config.apiUrl || '/api').replace(/\/$/, '')
 const origin = () => (root.startsWith('http') ? '' : window.location.origin)
 
 export function createApi(token: TokenSource) {
@@ -31,7 +32,7 @@ export function createApi(token: TokenSource) {
     // resolved at every call (tests replace fetch)
     fetch: (request: Request) => globalThis.fetch(request),
   })
-  const identity = createClient<Identity>(options('/identity'))
+  const identity = createClient<Identity>(options(config.identityRoute ?? '/identity'))
   identity.use(auth)
   return { identity }
 }

@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- The Docker image serves the frontend at `/`, configured at run time (`NECSORA_IDENTITY_FRONTEND_*`)
+
 ## [0.16.0] - 2026-12-29
 
 ### Added

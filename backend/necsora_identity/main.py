@@ -18,6 +18,7 @@ from .api import groups, identity, menus, modules, profiles, roles
 from .api.avatar import avatar_router
 from .clerk import Clerk
 from .db import make_engine, run_migrations
+from .frontend import serve_frontend
 from .installation import make_installation
 from .models import event_tables, usage_tables
 from .settings import Settings
@@ -90,4 +91,5 @@ def build_app(settings: Settings | None = None) -> FastAPI:
     )
     app.include_router(usage_router(COMPONENT), prefix="/v1")
     app.include_router(avatar_router(engine), prefix="/v1")  # of the person, not of a tenant
+    serve_frontend(app, settings)
     return app
