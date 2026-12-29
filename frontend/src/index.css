@@ -1,0 +1,594 @@
+:root {
+  --bg: #f7f7f5;
+  --surface: #ffffff;
+  --text: #1c1c1a;
+  --muted: #6b6b66;
+  --border: #e3e3de;
+  --accent: #2d5bd7;
+  --accent-text: #ffffff;
+  --danger: #b42318;
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  line-height: 1.5;
+}
+
+/* Dark: chosen in the settings menu (data-theme), otherwise it follows the system. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --bg: #141413;
+    --surface: #1d1d1b;
+    --text: #ececea;
+    --muted: #9b9b95;
+    --border: #2f2f2c;
+    --accent: #7a9cff;
+    --accent-text: #0b1020;
+    --danger: #ff8a7a;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='dark'] {
+  --bg: #141413;
+  --surface: #1d1d1b;
+  --text: #ececea;
+  --muted: #9b9b95;
+  --border: #2f2f2c;
+  --accent: #7a9cff;
+  --accent-text: #0b1020;
+  --danger: #ff8a7a;
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.shell {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 32px 16px;
+}
+
+.narrow {
+  max-width: 420px;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.error {
+  color: var(--danger);
+}
+
+.stack {
+  display: grid;
+  gap: 12px;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+}
+
+label {
+  display: grid;
+  gap: 4px;
+}
+
+input,
+textarea {
+  flex: 1;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+button {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+button.ghost {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.list {
+  list-style: none;
+  padding: 0;
+  margin: 24px 0 0;
+  display: grid;
+  gap: 8px;
+}
+
+.list li {
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+/* App shell: top bar and content area */
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-header {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 10px 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+/* The name of the app is a button back to the home page, without the look of one */
+button.app-name {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+}
+
+.app-nav {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+button.nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 14px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+button.nav-btn:hover {
+  background: var(--bg);
+  color: var(--text);
+}
+
+button.nav-btn[aria-current='page'] {
+  background: var(--bg);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.app-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.menu-anchor {
+  position: relative;
+}
+
+button.icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 10px;
+}
+
+button.icon-btn:hover,
+button.icon-btn[aria-expanded='true'] {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.dropdown {
+  position: absolute;
+  right: 0;
+  top: 52px;
+  width: 280px;
+  max-width: 86vw;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 14%);
+}
+
+.dropdown-head {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+
+.dropdown-empty {
+  margin: 0;
+  padding: 16px;
+}
+
+.dropdown-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.dropdown-user-text {
+  display: grid;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.dropdown-user-text span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+
+.avatar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+button.dd-item {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+button.dd-item:hover {
+  background: var(--bg);
+}
+
+button.dd-item.danger {
+  color: var(--danger);
+  font-weight: 500;
+}
+
+.app-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.page-title {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.page-title h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+.placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 320px;
+  background: var(--surface);
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+}
+
+/* Narrow screens: dropdowns take the width of the bar */
+@media (max-width: 480px) {
+  .menu-anchor {
+    position: static;
+  }
+
+  .dropdown {
+    left: 16px;
+    right: 16px;
+    top: 100%;
+    width: auto;
+    max-width: none;
+  }
+}
+
+.dropdown-group {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.lang-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.lang-toggle[aria-expanded='true'] .lang-chevron {
+  transform: rotate(180deg);
+}
+
+button.dd-item.lang-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-left: 32px;
+}
+
+button.dd-item.lang-option[aria-pressed='true'] {
+  font-weight: 600;
+}
+
+.lang-check {
+  margin-left: auto;
+  color: var(--accent);
+}
+
+.flag {
+  flex: none;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dropdown-error {
+  margin: 0;
+  padding: 6px 16px 10px;
+  font-size: 13px;
+}
+
+button.dd-item:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+
+/* Forms with labelled fields and list entries with actions */
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+select {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+input {
+  min-width: 0;
+}
+
+.list li.entry {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.group-members label {
+  display: block;
+  margin-top: 12px;
+}
+
+.group-head strong,
+.group-head strong + .muted,
+.entry strong,
+.entry strong + .muted {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.entry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Submenus of the main menu */
+.app-nav .dropdown {
+  width: 220px;
+  padding: 6px 0;
+}
+
+button.dd-item[aria-current='page'] {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+button.nav-btn[aria-current='true'] {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* The menu starts from the left here (below 480px the dropdown takes the whole width) */
+@media (min-width: 481px) and (max-width: 560px) {
+  .app-nav .dropdown {
+    left: 0;
+    right: auto;
+  }
+}
+
+/* On a phone the menu takes its own row, under the name and the settings */
+@media (max-width: 560px) {
+  .app-actions {
+    margin-left: auto;
+  }
+
+  .app-nav {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+}
+
+/* Profile photo, in the top bar and on its page */
+button.icon-btn.avatar {
+  background: var(--bg);
+  color: var(--text);
+  border-radius: 999px;
+}
+
+button.icon-btn.avatar[aria-current='page'] {
+  border-color: var(--accent);
+}
+
+.avatar.avatar-lg {
+  width: 72px;
+  height: 72px;
+  font-size: 24px;
+}
+
+.account {
+  display: grid;
+  gap: 16px;
+  max-width: 480px;
+}
+
+.account-card {
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.account-card h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+
+.profile-photo {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.profile-photo-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.profile-photo-actions p {
+  margin: 0;
+}
+
+/* Items of the menu of identity: links, titles without a link, and long submenus */
+a.nav-btn,
+span.nav-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+a.nav-btn:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.app-nav .dropdown {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+a.dd-item,
+span.dd-item {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 16px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+a.dd-item:hover {
+  background: var(--bg);
+}
+
+span.dd-item.menu-title {
+  color: var(--muted);
+}
+
+/* A form inside an entry of a list: its fields stay within their columns */
+.group-members .fields label {
+  display: grid;
+}
+
+.fields textarea {
+  min-width: 0;
+}

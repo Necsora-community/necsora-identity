@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- A frontend (`frontend/`) with the screens of the component, copied from `necsora-b2c-template`
+
 ## [0.15.2] - 2026-12-27
 
 ### Fixed

@@ -167,6 +167,19 @@ The component is also an MCP server at `/mcp` (Streamable HTTP). Every API opera
 | `NECSORA_IDENTITY_MIGRATE_ON_START` | no | Apply migrations at startup (default `true`) |
 | `USAGE_CALL_RETENTION_DAYS` | no | How long the call log is kept, in days (default `90`) |
 
+## Frontend
+
+`frontend/` is a React app (Vite) with the screens of this component: users, groups, roles,
+profiles, agents and menu. It was copied from a Necsora application, so it also has the screens to
+install modules and for the profile photo, which need services this component does not provide on
+its own.
+
+```bash
+make frontend-install
+make frontend-dev      # http://localhost:5173, with `make dev` running
+make frontend-check    # lint, tests and build
+```
+
 ## Development
 
 ```bash

@@ -1,0 +1,15 @@
+// The frontend on Cloudflare Workers (Static Assets), as a Single Page Application
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "necsora-identity-app",
+  "compatibility_date": "2026-10-25",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  },
+  "env": {
+    "staging": {
+      "name": "necsora-identity-app-staging"
+    }
+  }
+}
