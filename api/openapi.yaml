@@ -12,6 +12,8 @@ servers:
 security:
 - bearer: []
 tags:
+- name: avatar
+  description: The profile photo of the signed-in person
 - name: users
   description: People of a tenant, linked to the identity provider by their subject
 - name: agent-clients
@@ -3060,6 +3062,74 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /v1/me/avatar:
+    get:
+      tags:
+      - avatar
+      summary: Get your profile photo
+      operationId: getAvatar
+      responses:
+        '200':
+          description: The photo
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: No photo
+      security:
+      - HTTPBearer: []
+      x-necsora-account-level: true
+    put:
+      tags:
+      - avatar
+      summary: Set your profile photo
+      operationId: putAvatar
+      requestBody:
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+          image/webp:
+            schema:
+              type: string
+              format: binary
+        required: true
+      responses:
+        '204':
+          description: Successful Response
+        '413':
+          description: The image is larger than 512 KB
+        '415':
+          description: Only JPEG, PNG and WebP
+      security:
+      - HTTPBearer: []
+      x-necsora-account-level: true
+    delete:
+      tags:
+      - avatar
+      summary: Remove your photo
+      operationId: deleteAvatar
+      responses:
+        '204':
+          description: Successful Response
+      security:
+      - HTTPBearer: []
+      x-necsora-account-level: true
 components:
   securitySchemes:
     bearer:

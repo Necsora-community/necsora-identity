@@ -15,6 +15,7 @@ import { buildMenu, useMenu } from './menu'
 import Profiles from './Profiles'
 import Roles from './Roles'
 import ThemeProvider from './ThemeProvider'
+import { useAvatar } from './useAvatar'
 import Users from './Users'
 
 const clerkKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY || undefined
@@ -127,6 +128,7 @@ function Workspace({ userId, userName, token, isAdmin, onLogout, credentials }: 
     : null
   const menu = buildMenu(custom.entries, administration, screens)
   const [section, setSection] = useState(HOME_SECTION)
+  const avatar = useAvatar(api)
   const name = userName ?? t('user.local')
   const titles: Record<string, string> = { [HOME_SECTION]: t('section.home'), [ACCOUNT_SECTION]: t('settings.profile') }
   const title = titles[section] ?? admin.find((s) => s.id === section)?.label
@@ -136,6 +138,7 @@ function Workspace({ userId, userName, token, isAdmin, onLogout, credentials }: 
       userName={name}
       menu={menu}
       active={section}
+      photo={avatar.url}
       title={title ?? ''}
       onSelect={setSection}
       onLogout={onLogout}
@@ -151,7 +154,7 @@ function Workspace({ userId, userName, token, isAdmin, onLogout, credentials }: 
       ) : section === 'agents' ? (
         <Agents api={api} />
       ) : section === ACCOUNT_SECTION ? (
-        <Account userName={name} credentials={credentials} />
+        <Account userName={name} avatar={avatar} credentials={credentials} />
       ) : section === 'users' ? (
         <Users api={api} />
       ) : null}

@@ -383,6 +383,12 @@ button.dd-item.lang-option[aria-pressed='true'] {
   box-shadow: 0 0 0 1px var(--border);
 }
 
+.avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .dropdown-error {
   margin: 0;
   padding: 6px 16px 10px;
@@ -487,7 +493,7 @@ button.nav-btn[aria-current='true'] {
   }
 }
 
-/* Initials, in the top bar */
+/* Profile photo, in the top bar and on its page */
 button.icon-btn.avatar {
   background: var(--bg);
   color: var(--text);
@@ -496,6 +502,12 @@ button.icon-btn.avatar {
 
 button.icon-btn.avatar[aria-current='page'] {
   border-color: var(--accent);
+}
+
+.avatar.avatar-lg {
+  width: 72px;
+  height: 72px;
+  font-size: 24px;
 }
 
 .account {
@@ -514,6 +526,21 @@ button.icon-btn.avatar[aria-current='page'] {
 .account-card h2 {
   margin: 0 0 12px;
   font-size: 18px;
+}
+
+.profile-photo {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.profile-photo-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.profile-photo-actions p {
+  margin: 0;
 }
 
 /* Items of the menu of identity: links, titles without a link, and long submenus */

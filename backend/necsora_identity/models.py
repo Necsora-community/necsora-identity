@@ -9,6 +9,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -94,6 +95,21 @@ class User(Base):
     )
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
     deactivated_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    created_by, updated_by = authorship_columns()
+
+
+class UserAvatar(Base):
+    """The profile photo of a person: one per account of a customer, whatever the tenant."""
+
+    __tablename__ = "user_avatars"
+    __table_args__ = (UniqueConstraint("customer_id", "subject", name="uq_user_avatars"),)
+
+    id_user_avatars = primary_key("user_avatars")
+    customer_id: Mapped[str] = mapped_column(String(64))
+    subject: Mapped[str] = mapped_column(String(200))  # the `sub` of the token
+    content_type: Mapped[str] = mapped_column(String(20))
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime())
     created_by, updated_by = authorship_columns()
 
 
