@@ -105,6 +105,16 @@ config:
   - name: NECSORA_IDENTITY_MIGRATE_ON_START
     description: Apply database migrations when the service starts
     default: true
+  - name: NECSORA_IDENTITY_CLERK_SECRET_KEY
+    description: Secret key of the Clerk instance; empty turns the synchronization off
+    default: ""
+    secret: true
+  - name: NECSORA_IDENTITY_CLERK_CUSTOMER
+    description: Customer tenant (the token's tid) whose users are synchronized
+    default: ""
+  - name: NECSORA_IDENTITY_CLERK_SCOPES
+    description: Scopes a role named after them gives to a Clerk account, space separated
+    default: ""
 
 security:
   auth: oidc

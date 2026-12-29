@@ -13,8 +13,9 @@ from necsora_core.events import EventBus, broker_from_url
 from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
 
-from . import COMPONENT, DESCRIPTION, MULTI_TENANT, SCHEMA, __version__, handlers
+from . import COMPONENT, DESCRIPTION, MULTI_TENANT, SCHEMA, __version__, clerk_sync, handlers
 from .api import groups, identity, menus, modules, profiles, roles
+from .clerk import Clerk
 from .db import make_engine, run_migrations
 from .installation import make_installation
 from .models import event_tables, usage_tables
@@ -34,6 +35,19 @@ def build_app(settings: Settings | None = None) -> FastAPI:
         multi_tenant=MULTI_TENANT,
     )
     handlers.register(bus)
+    if settings.necsora_identity_clerk_secret_key:
+        if not settings.necsora_identity_clerk_customer:
+            raise ValueError(
+                "NECSORA_IDENTITY_CLERK_SECRET_KEY needs NECSORA_IDENTITY_CLERK_CUSTOMER"
+            )
+        clerk_sync.register(
+            bus,
+            Clerk(
+                settings.necsora_identity_clerk_api_url, settings.necsora_identity_clerk_secret_key
+            ),
+            settings.necsora_identity_clerk_customer,
+            settings.necsora_identity_clerk_scopes.split(),
+        )
     usage = UsageMeter(engine, usage_tables)
 
     def database_ready() -> None:

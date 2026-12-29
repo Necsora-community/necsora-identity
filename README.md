@@ -165,7 +165,18 @@ The component is also an MCP server at `/mcp` (Streamable HTTP). Every API opera
 | `LOG_LEVEL` | no | `debug`, `info` (default), `warn`, `error` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | no | Enables tracing (install the `otel` extra) |
 | `NECSORA_IDENTITY_MIGRATE_ON_START` | no | Apply migrations at startup (default `true`) |
+| `NECSORA_IDENTITY_CLERK_SECRET_KEY` | no | Secret key of Clerk; empty = no synchronization. A secret |
+| `NECSORA_IDENTITY_CLERK_CUSTOMER` | with the key | Customer tenant (`tid`) whose users are synchronized |
+| `NECSORA_IDENTITY_CLERK_SCOPES` | no | Scopes that roles named after them give, space separated |
 | `USAGE_CALL_RETENTION_DAYS` | no | How long the call log is kept, in days (default `90`) |
+
+## Clerk
+
+With `NECSORA_IDENTITY_CLERK_SECRET_KEY` set, the component keeps the accounts of Clerk aligned
+with its users: a new user gets an account, a deactivated one is banned. A role of the tenant named
+after a scope listed in `NECSORA_IDENTITY_CLERK_SCOPES`, assigned to a user directly, gives them
+that scope. `necsora-identity:setup` is never given. Whoever can manage roles can give any listed
+scope, so list only those.
 
 ## Development
 

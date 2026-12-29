@@ -9,6 +9,13 @@
     "roleId": {
       "type": "string",
       "description": "ULID of the role"
+    },
+    "userIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "ULIDs of the users the role was assigned to"
     }
   },
   "additionalProperties": false

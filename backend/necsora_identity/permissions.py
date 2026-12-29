@@ -141,14 +141,16 @@ def new_role(session: Session, tenant: Tenant, name: str, module: str = "") -> R
 
 
 def delete_role(session: Session, bus: EventBus, tenant: Tenant, role: Role) -> None:
-    """Delete a role and its assignments, and take it out of every profile and menu item. Of the
-    assignments, nothing is published."""
+    """Delete a role and its assignments, and take it out of every profile and menu item. The
+    assignments are not published one by one: the event lists the users who held the role."""
     profiles.remove_role_everywhere(session, bus, tenant, role.id)
     menus.remove_role_everywhere(session, bus, tenant, role.id)
+    holders = select(RoleAssignment).where(RoleAssignment.id_roles == role.id_roles)
+    user_ids = sorted(a.subject_id for a in session.scalars(holders) if a.subject_type == "user")
     session.execute(delete(RoleAssignment).where(RoleAssignment.id_roles == role.id_roles))
     session.execute(delete(RolePermission).where(RolePermission.id_roles == role.id_roles))
     if session.execute(delete(Role).where(Role.id == role.id)).rowcount:
-        publish(session, bus, tenant, ROLE_DELETED, role.id, {})
+        publish(session, bus, tenant, ROLE_DELETED, role.id, {"userIds": user_ids})
 
 
 # ---- Module setup -------------------------------------------------------------------------
