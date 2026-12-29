@@ -1,0 +1,15 @@
+# Header di sicurezza serviti da Cloudflare per l'app (build di produzione).
+# I segnaposto __API_ORIGIN__ e __CLERK_*__ vengono sostituiti in build (scripts/finalize-headers.mjs):
+# l'origine di VITE_API_URL e, solo se VITE_CLERK_PUBLISHABLE_KEY è impostata, ciò che serve a Clerk.
+# Non modificarli a mano.
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Cross-Origin-Opener-Policy: same-origin
+  Content-Security-Policy: default-src 'self'; script-src 'self' __CLERK_SCRIPT__; style-src 'self' __CLERK_STYLE__; img-src 'self' data: __CLERK_IMG__; font-src 'self'; connect-src 'self' __API_ORIGIN__ __CLERK_CONNECT__; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'__CLERK_DIRECTIVES__
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

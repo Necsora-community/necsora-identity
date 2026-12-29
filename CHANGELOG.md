@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 ### Added
 - Optional synchronization with Clerk: accounts for new users, bans for deactivated ones, and scopes from roles named after them (`NECSORA_IDENTITY_CLERK_*`). It replaces the `clerk-sync` component
 - `role.deleted` events list the users who held the role (`userIds`)
+- A frontend (`frontend/`) with the screens of the component: users, agents, groups, roles, profiles and menu
 
 ### Upgrading
 An application that ran `clerk-sync` removes it and sets `NECSORA_IDENTITY_CLERK_SECRET_KEY`, `..._CUSTOMER` and `..._SCOPES`. Running both would call Clerk twice.

@@ -177,6 +177,20 @@ with its users: a new user gets an account, a deactivated one is banned. A role 
 after a scope listed in `NECSORA_IDENTITY_CLERK_SCOPES`, assigned to a user directly, gives them
 that scope. `necsora-identity:setup` is never given. Whoever can manage roles can give any listed
 scope, so list only those.
+## Frontend
+
+`frontend/` is a React app (Vite) with the screens of this component: users, agents, groups,
+roles, profiles and menu.
+
+```bash
+make frontend-install
+make frontend-dev      # http://localhost:5173, with `make up` or `make dev` running
+make frontend-check    # lint, tests and build
+```
+
+The Roles screen creates a role for each scope of this component; `VITE_SCOPE_ROLES` adds the
+scopes of other components (space separated), for the synchronization with Clerk.
+
 
 ## Development
 
