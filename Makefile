@@ -46,3 +46,21 @@ spec-init:
 	uvx --from git+https://github.com/github/spec-kit.git@$(SPEC_KIT_VERSION) \
 		specify extension add tdd --from \
 		https://github.com/d0whc3r/spec-kit-tdd/releases/download/v$(SPEC_KIT_TDD_VERSION)/tdd-$(SPEC_KIT_TDD_VERSION).zip
+
+.PHONY: frontend-install frontend-dev frontend-check api-types
+
+frontend-install:
+	npm --prefix frontend ci
+
+# http://localhost:5173, with the backend started by `make dev` or `make up`
+frontend-dev:
+	npm --prefix frontend run dev
+
+frontend-check:
+	npm --prefix frontend run lint
+	npm --prefix frontend test
+	npm --prefix frontend run build
+
+# TypeScript types of this component's API
+api-types:
+	npm --prefix frontend run api-types
