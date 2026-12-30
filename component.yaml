@@ -115,6 +115,15 @@ config:
   - name: NECSORA_IDENTITY_CLERK_SCOPES
     description: Scopes a role named after them gives to a Clerk account, space separated
     default: ""
+  - name: NECSORA_IDENTITY_FRONTEND_TENANT
+    description: Application tenant the frontend works in
+    default: demo
+  - name: NECSORA_IDENTITY_FRONTEND_CLERK_PUBLISHABLE_KEY
+    description: Publishable key of Clerk for the sign-in of the frontend; empty = no sign-in
+    default: ""
+  - name: NECSORA_IDENTITY_FRONTEND_CLERK_JWT_TEMPLATE
+    description: Clerk JWT template that adds the claims, if one is used
+    default: ""
 
 security:
   auth: oidc

@@ -31,6 +31,19 @@ class Settings(ComponentSettings):
     )
     necsora_identity_clerk_api_url: str = "https://api.clerk.com/v1"
 
+    necsora_identity_frontend_dir: str = Field(
+        default="", description="Directory of the built frontend; empty = not served"
+    )
+    necsora_identity_frontend_tenant: str = Field(
+        default="demo", description="Application tenant the frontend works in"
+    )
+    necsora_identity_frontend_clerk_publishable_key: str = Field(
+        default="", description="Publishable key of Clerk for the sign-in; empty = no sign-in"
+    )
+    necsora_identity_frontend_clerk_jwt_template: str = Field(
+        default="", description="Clerk JWT template that adds the claims, if one is used"
+    )
+
     @property
     def migrate_on_start(self) -> bool:
         return self.necsora_identity_migrate_on_start

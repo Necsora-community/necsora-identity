@@ -1,3 +1,10 @@
+FROM node:22-slim AS frontend
+WORKDIR /app/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend ./
+RUN npm run build
+
 FROM python:3.12-slim AS build
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git \
@@ -11,9 +18,11 @@ FROM python:3.12-slim
 RUN useradd --create-home --uid 10001 app
 COPY --from=build /install /usr/local
 COPY LICENSE NOTICE /licenses/
+COPY --from=frontend /app/frontend/dist /app/frontend
 USER app
 ARG GIT_COMMIT=unknown
 ENV PORT=8080 \
+    NECSORA_IDENTITY_FRONTEND_DIR=/app/frontend \
     GIT_COMMIT=${GIT_COMMIT} \
     PYTHONUNBUFFERED=1
 EXPOSE 8080

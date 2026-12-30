@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import Account from './Account'
 import { useIsAdmin } from './admin'
 import Agents from './Agents'
+import { config } from './config'
 import { createApi, tenantId, type TokenSource } from './api/client'
 import AppShell, { ACCOUNT_SECTION, HOME_SECTION } from './AppShell'
 import Credentials from './Credentials'
@@ -18,10 +19,10 @@ import ThemeProvider from './ThemeProvider'
 import { useAvatar } from './useAvatar'
 import Users from './Users'
 
-const clerkKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY || undefined
+const clerkKey = config.clerkPublishableKey || undefined
 
 // Name of the Clerk JWT template that adds the claims the components need (see the README)
-const clerkTemplate = import.meta.env.VITE_CLERK_JWT_TEMPLATE || undefined
+const clerkTemplate = config.clerkJwtTemplate || undefined
 
 const noToken: TokenSource = () => Promise.resolve(null)
 

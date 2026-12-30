@@ -1,5 +1,6 @@
 import { useCallback, useState, type FormEvent } from 'react'
 
+import { config } from './config'
 import { tenantId, unwrap, type Api } from './api/client'
 import type { components } from './api/identity'
 import { useI18n } from './i18n'
@@ -9,9 +10,11 @@ type Role = components['schemas']['RoleOut']
 
 // One role for each scope: identity gives the scope to the users the role is assigned to.
 const SCOPE_ROLES = [
-  'necsora-identity:read',
-  'necsora-identity:admin',
-  ...(import.meta.env.VITE_SCOPE_ROLES ?? '').split(' ').filter(Boolean),
+  ...new Set([
+    'necsora-identity:read',
+    'necsora-identity:admin',
+    ...(config.scopeRoles ?? '').split(' ').filter(Boolean),
+  ]),
 ]
 
 // The roles of the tenant, after creating the scope roles that are missing.

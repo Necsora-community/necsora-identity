@@ -170,6 +170,18 @@ The component is also an MCP server at `/mcp` (Streamable HTTP). Every API opera
 | `NECSORA_IDENTITY_CLERK_SCOPES` | no | Scopes that roles named after them give, space separated |
 | `USAGE_CALL_RETENTION_DAYS` | no | How long the call log is kept, in days (default `90`) |
 
+The Docker image carries the built frontend and serves it at `/`, with the API on the same origin
+(`make up`, then http://localhost:8080). It is configured when the container starts:
+
+| Variable | Description |
+|---|---|
+| `NECSORA_IDENTITY_FRONTEND_TENANT` | Application tenant (default `demo`) |
+| `NECSORA_IDENTITY_FRONTEND_CLERK_PUBLISHABLE_KEY` | Sign-in with Clerk; empty = no sign-in |
+| `NECSORA_IDENTITY_FRONTEND_CLERK_JWT_TEMPLATE` | Only if the claims are in a Clerk JWT template |
+| `NECSORA_IDENTITY_FRONTEND_DIR` | Set by the image; empty = the frontend is not served |
+
+It must be served at the root of a host: behind a gateway under a path the pages do not load.
+
 ## Clerk
 
 With `NECSORA_IDENTITY_CLERK_SECRET_KEY` set, the component keeps the accounts of Clerk aligned
