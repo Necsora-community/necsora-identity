@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-30
+
+### Added
+- The manifest declares the frontend (`provides.ui`), and the frontend links the other components deployed with it
+
+### Changed
+- The first sign-in in a tenant also creates the default menu, so no installation is needed
+
 ## [0.17.1] - 2026-12-30
 
 ### Fixed

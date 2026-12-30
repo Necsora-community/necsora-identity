@@ -23,6 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from .. import default_menu
 from ..groups import add_member, remove_from_all_groups
 from ..models import AgentClient, Group, User
 from ..modules import module_groups, set_up_groups
@@ -256,7 +257,7 @@ def register_current_user(
     The user whose external subject is the token's `sub` is returned as it is, even when
     deactivated. Otherwise the user with that email, if not linked yet, is linked to the `sub`.
     Otherwise a user is created. Either way the person joins the group `users`; the default
-    groups `admin` and `users` are created if the tenant has none."""
+    groups `admin` and `users` and the default menu are created if the tenant has none."""
     if principal.actor is not None:
         raise Problem(403, "forbidden", "Not allowed", "Only a person can register themselves")
     subject = principal.subject
@@ -271,6 +272,7 @@ def register_current_user(
         try:
             if _users_group(session, tenant) is None:
                 set_up_groups(session, bus, tenant, COMPONENT, [])  # admin and users
+                default_menu.set_up(session, bus, tenant)
             if user is None:
                 name = str(principal.claims.get("name") or "").strip() or email
                 user = _add_user(session, bus, tenant, email, name[:200], subject)
