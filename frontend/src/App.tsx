@@ -31,7 +31,8 @@ export default function App() {
     <LangProvider>
       <ThemeProvider>
         {clerkKey ? (
-          <ClerkProvider publishableKey={clerkKey}>
+          // signing in and out stays on this page, not at the root of the host
+          <ClerkProvider publishableKey={clerkKey} afterSignOutUrl={window.location.pathname}>
             <ClerkSession />
           </ClerkProvider>
         ) : (
@@ -54,7 +55,7 @@ function ClerkSession() {
   if (!isSignedIn) {
     return (
       <main className="shell narrow">
-        <SignIn routing="hash" />
+        <SignIn routing="hash" fallbackRedirectUrl={window.location.pathname} />
       </main>
     )
   }

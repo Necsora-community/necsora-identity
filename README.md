@@ -180,7 +180,7 @@ The Docker image carries the built frontend and serves it at `/`, with the API o
 | `NECSORA_IDENTITY_FRONTEND_CLERK_JWT_TEMPLATE` | Only if the claims are in a Clerk JWT template |
 | `NECSORA_IDENTITY_FRONTEND_DIR` | Set by the image; empty = the frontend is not served |
 
-It must be served at the root of a host: behind a gateway under a path the pages do not load.
+It works at the root of a host and behind a gateway under a path, which must end with a slash (`/identity/`).
 
 ## Clerk
 

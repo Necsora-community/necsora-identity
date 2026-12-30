@@ -16,8 +16,8 @@ export const tenantId = config.tenantId || 'demo'
 
 // Locally /api goes through the Vite proxy to the gateway. When the gateway serves the frontend
 // itself, VITE_API_URL is "/". Each component is under its gateway route.
-const root = (config.apiUrl || '/api').replace(/\/$/, '')
-const origin = () => (root.startsWith('http') ? '' : window.location.origin)
+// A relative VITE_API_URL is relative to the page, which may be under a gateway path
+const root = () => new URL(config.apiUrl || '/api', document.baseURI).href.replace(/\/$/, '')
 
 export function createApi(token: TokenSource) {
   const auth: Middleware = {
@@ -28,7 +28,7 @@ export function createApi(token: TokenSource) {
     },
   }
   const options = (route: string) => ({
-    baseUrl: `${origin()}${root}${route}`,
+    baseUrl: `${root()}${route}`,
     // resolved at every call (tests replace fetch)
     fetch: (request: Request) => globalThis.fetch(request),
   })

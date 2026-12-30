@@ -85,7 +85,8 @@ def serve_frontend(app: FastAPI, settings: Settings) -> None:
     key = settings.necsora_identity_frontend_clerk_publishable_key
     headers = security_headers(key)
     config = {
-        "apiUrl": "/",
+        # relative to the page, which may be under a gateway path
+        "apiUrl": "./",
         "identityRoute": "",
         "clerkPublishableKey": key,
         "clerkJwtTemplate": settings.necsora_identity_frontend_clerk_jwt_template,
