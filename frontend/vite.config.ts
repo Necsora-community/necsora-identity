@@ -7,6 +7,8 @@ import { defineConfig } from 'vite'
 const backend = process.env.BACKEND_URL ?? 'http://localhost:8080'
 
 export default defineConfig({
+  // relative addresses: the same build works at the root of a host and under a gateway path
+  base: './',
   plugins: [react()],
   server: {
     port: 5173,

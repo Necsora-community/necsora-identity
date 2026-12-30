@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- The frontend also works under a gateway path, such as `/identity/`
+
 ## [0.17.0] - 2026-12-30
 
 ### Added
