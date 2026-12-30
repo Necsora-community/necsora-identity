@@ -59,3 +59,9 @@ def test_a_deactivated_user_stays_deactivated(client, auth, me):
 def test_an_agent_cannot_register(client, me):
     headers = me(act={"sub": "agent_1"})
     assert client.put(f"{BASE}/me", headers=headers).status_code == 403
+
+
+def test_the_first_sign_in_creates_the_default_menu(client, auth, me):
+    client.put(f"{BASE}/me", headers=me())
+    items = client.get(f"{BASE}/menu-items", headers=auth(READ)).json()["items"]
+    assert "admin" in {item["description"] for item in items}

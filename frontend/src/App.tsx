@@ -6,6 +6,7 @@ import { useIsAdmin } from './admin'
 import Agents from './Agents'
 import { config } from './config'
 import { createApi, tenantId, type TokenSource } from './api/client'
+import { useComponentLinks } from './components'
 import AppShell, { ACCOUNT_SECTION, HOME_SECTION } from './AppShell'
 import Credentials from './Credentials'
 import { useI18n } from './i18n'
@@ -128,7 +129,8 @@ function Workspace({ userId, userName, token, isAdmin, onLogout, credentials }: 
   const administration = isAdmin
     ? { id: 'admin', label: t('menu.admin'), items: admin.map((s) => ({ key: s.id, label: s.label, section: s.id })) }
     : null
-  const menu = buildMenu(custom.entries, administration, screens)
+  const components = useComponentLinks()
+  const menu = [...components, ...buildMenu(custom.entries, administration, screens)]
   const [section, setSection] = useState(HOME_SECTION)
   const avatar = useAvatar(api)
   const name = userName ?? t('user.local')

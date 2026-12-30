@@ -2,7 +2,7 @@
 
 Users, roles and agent clients per tenant, linked to an external identity provider
 
-> Status: `experimental` (v0.17). A [Necsora](https://necsora.com) component, generated from [component-template](https://github.com/Necsora-community/component-template).
+> Status: `experimental` (v0.18). A [Necsora](https://necsora.com) component, generated from [component-template](https://github.com/Necsora-community/component-template).
 
 ## Quickstart
 
@@ -98,7 +98,7 @@ Lists use cursor pagination (`limit`, `cursor`, `nextCursor`). Errors follow Pro
 
 A module of an application that needs identity:
 
-1. declares `requires={"necsora-identity": "^0.17"}` (also `requires.components` in its manifest);
+1. declares `requires={"necsora-identity": "^0.18"}` (also `requires.components` in its manifest);
 2. in `on_install`, which also runs on upgrade and reinstall, calls `setUpModuleGroups` with the full list of its groups in that tenant, and `setUpModulePermissions` with its functions, types of data (each with the scope an agent needs) and predefined roles; a failure aborts its installation;
 3. in `on_uninstall` and `on_purge`, calls `removeModuleGroups` and `removeModulePermissions`.
 
@@ -231,7 +231,7 @@ Optionally, `make spec-init` adds the [TDD extension](https://github.com/d0whc3r
 ```yaml
 components:
   - name: necsora-identity
-    version: ^0.17
+    version: ^0.18
 ```
 
 ## Keeping up with the template
