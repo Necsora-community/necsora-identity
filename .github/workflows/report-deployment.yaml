@@ -30,7 +30,7 @@ on:
 
 jobs:
   report:
-    uses: Necsora-community/necsora-workflows/.github/workflows/report-deployment.yaml@v0
+    uses: Necsora-community/necsora-core/.github/workflows/report-deployment.yaml@v0
     with:
       catalog-url: https://catalog.necsora.com
       environment: ${{ inputs.environment }}
