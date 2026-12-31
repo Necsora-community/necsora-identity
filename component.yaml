@@ -24,6 +24,9 @@ provides:
     - type: com.necsora.necsora-identity.user.deactivated
       schema: ./events/user.deactivated.json
       description: A user was deactivated; the agents they owned are revoked
+    - type: com.necsora.necsora-identity.user.reactivated
+      schema: ./events/user.reactivated.json
+      description: A deactivated user was made active again
     - type: com.necsora.necsora-identity.agent-client.registered
       schema: ./events/agent-client.registered.json
       description: An agent was registered to act in a tenant

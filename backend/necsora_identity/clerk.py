@@ -49,6 +49,10 @@ class Clerk:
         if user_id := self.find_user(email):
             self._call("POST", f"/users/{urllib.parse.quote(user_id, safe='')}/ban")
 
+    def unban_user(self, email: str) -> None:
+        if user_id := self.find_user(email):
+            self._call("POST", f"/users/{urllib.parse.quote(user_id, safe='')}/unban")
+
     def set_role_scopes(self, email: str, scopes: list[str], base: str) -> None:
         """Make ``scopes`` the ones the account has because of its roles. A scope written by
         hand is never removed: ``role_scopes`` in the private metadata records ours."""

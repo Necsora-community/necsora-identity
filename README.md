@@ -43,6 +43,7 @@ Everything lives in an **application tenant**, which the calling application cho
 - Deactivating a person or revoking an agent removes them from every group.
 - A **predefined group** is one a module creates when it is set up in a tenant. Its members are managed like any other; it cannot be renamed, dated or deleted until the module withdraws it, and then it becomes an ordinary group called `<name> (<module>)`.
 - Deactivating a person revokes every agent they own in that tenant: nothing keeps acting for someone who is no longer there.
+- A deactivated person can be reactivated (`reactivateUser`). They join the group `users` again; other groups, roles, profiles and revoked agents are not restored. There is no deletion of users.
 - Every authenticated call is counted per hour, customer tenant, application tenant and operation (table `usage_hourly`); `getUsage` returns the caller's own usage. Every call is also kept in the call log (table `usage_calls`: when, who, which operation and path, status, duration; never the content) for `USAGE_CALL_RETENTION_DAYS` (90 by default) and `listCalls` returns the caller's own, newest first.
 
 ## API
@@ -57,6 +58,7 @@ The contract is [`api/openapi.yaml`](api/openapi.yaml) and is the source of trut
 | `getUser` | `GET /v1/tenants/{tenantId}/users/{userId}` | read |
 | `updateUser` | `PATCH /v1/tenants/{tenantId}/users/{userId}` | admin |
 | `deactivateUser` | `POST /v1/tenants/{tenantId}/users/{userId}/deactivation` | admin |
+| `reactivateUser` | `POST /v1/tenants/{tenantId}/users/{userId}/reactivation` | admin |
 | `registerAgentClient` | `POST /v1/tenants/{tenantId}/agent-clients` | admin |
 | `listAgentClients`, `getAgentClient` | `GET /v1/tenants/{tenantId}/agent-clients[/{agentClientId}]` | read |
 | `revokeAgentClient` | `POST /v1/tenants/{tenantId}/agent-clients/{agentClientId}/revocation` | admin |
@@ -112,6 +114,7 @@ Published as CloudEvents through a transactional outbox (an event exists if and 
 |---|---|
 | `com.necsora.necsora-identity.user.created` | [`events/user.created.json`](events/user.created.json) |
 | `com.necsora.necsora-identity.user.deactivated` | [`events/user.deactivated.json`](events/user.deactivated.json) |
+| `com.necsora.necsora-identity.user.reactivated` | [`events/user.reactivated.json`](events/user.reactivated.json) |
 | `com.necsora.necsora-identity.agent-client.registered` | [`events/agent-client.registered.json`](events/agent-client.registered.json) |
 | `com.necsora.necsora-identity.agent-client.revoked` | [`events/agent-client.revoked.json`](events/agent-client.revoked.json) |
 | `com.necsora.necsora-identity.group.created` | [`events/group.created.json`](events/group.created.json) |
@@ -185,7 +188,7 @@ It works at the root of a host and behind a gateway under a path, which must end
 ## Clerk
 
 With `NECSORA_IDENTITY_CLERK_SECRET_KEY` set, the component keeps the accounts of Clerk aligned
-with its users: a new user gets an account, a deactivated one is banned. A role of the tenant named
+with its users: a new user gets an account, a deactivated one is banned (and unbanned when reactivated). A role of the tenant named
 after a scope listed in `NECSORA_IDENTITY_CLERK_SCOPES`, assigned to a user directly, gives them
 that scope. `necsora-identity:setup` is never given. Whoever can manage roles can give any listed
 scope, so list only those.

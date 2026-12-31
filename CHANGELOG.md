@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Deactivated users can be reactivated (`reactivateUser`, event `user.reactivated`, button in the frontend). The Clerk synchronization unbans their account
+
 ## [0.18.0] - 2026-12-30
 
 ### Added

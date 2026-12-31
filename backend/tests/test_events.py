@@ -379,3 +379,19 @@ def test_installing_publishes_the_default_menu_once(client, auth):
     client.put(f"{base}/installation", json={}, headers=headers)
     time.sleep(0.3)
     assert len(events()) == 9
+
+
+def test_reactivation_publishes_an_event_once(client, auth):
+    headers = auth(auth.READ, auth.ADMIN, customer="marco")
+    base = "/v1/tenants/fit-point"
+    ada = client.post(
+        f"{base}/users", json={"email": "a@example.test", "displayName": "Ada"}, headers=headers
+    ).json()
+    client.post(f"{base}/users/{ada['id']}/deactivation", headers=headers)
+    client.post(f"{base}/users/{ada['id']}/reactivation", headers=headers)
+    client.post(f"{base}/users/{ada['id']}/reactivation", headers=headers)  # again
+
+    assert wait_until(lambda: len(published_events(client)) == 3)
+    last = published_events(client)[-1]
+    assert last["type"].endswith(".user.reactivated")
+    assert last["data"] == {"userId": ada["id"], "email": "a@example.test"}

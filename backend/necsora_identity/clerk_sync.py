@@ -80,7 +80,27 @@ def register(bus: EventBus, clerk: Clerk, customer: str, allowed: list[str]) -> 
 
     @on("user.deactivated")
     def ban_account(session: Session, data: dict[str, Any]) -> None:
+        found = user(session, data["userId"])
+        if found is not None and found.status == "active":
+            return  # reactivated meanwhile
         clerk.ban_user(data["email"])
+
+    @on("user.reactivated")
+    def unban_account(session: Session, data: dict[str, Any]) -> None:
+        found = user(session, data["userId"])
+        if found is None or found.status != "active":
+            return  # deactivated again meanwhile
+        # one account for all the application tenants: it stays banned while any has them off
+        elsewhere = select(User.id).where(
+            User.customer_id == customer,
+            User.email == found.email,
+            User.status == "deactivated",
+        )
+        if session.scalar(elsewhere.limit(1)) is not None:
+            return
+        clerk.create_user(found.email, found.display_name)  # none if off before it was made
+        clerk.unban_user(found.email)
+        align(session, [found.id])
 
     @on("role.updated")
     def rename_role(session: Session, data: dict[str, Any]) -> None:

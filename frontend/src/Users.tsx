@@ -84,7 +84,19 @@ export default function Users({ api }: { api: Api }) {
                   </button>
                 </span>
               ) : (
-                <span className="muted">{t('users.deactivated')}</span>
+                <span className="entry-actions">
+                  <span className="muted">{t('users.deactivated')}</span>
+                  <button
+                    className="ghost"
+                    onClick={() =>
+                      void save(() =>
+                        unwrap(api.identity.POST('/v1/tenants/{tenantId}/users/{user_id}/reactivation', path(user))),
+                      )
+                    }
+                  >
+                    {t('users.reactivate')}
+                  </button>
+                </span>
               )}
             </li>
           ))}
