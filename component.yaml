@@ -162,6 +162,6 @@ agent:
     - "Give the role accountant to the group Administration of the tenant fit-point"
     - "Which menu does the person behind user_2abc see in the tenant fit-point?"
     - "Which person is behind the identity-provider subject user_2abc in the tenant fit-point?"
-    - "Register the agent support-bot in the tenant fit-point, owned by Maria, with the scope necsora-catalog:read"
+    - "Register the agent support-bot in the tenant fit-point, owned by Maria, with the scope necsora-events:read"
     - "How many requests did I make to this component yesterday, per tenant?"
     - "Which calls to this component failed in the last hour, and which agent made them?"
