@@ -2,6 +2,8 @@
 
 These rules are binding. The full text is in the [Necsora development standards](https://github.com/Necsora-community/necsora-core/blob/main/docs/06-development-standards.md); the behaviour of components is in the [technical conventions](https://github.com/Necsora-community/necsora-core/blob/main/docs/03-technical-conventions.md).
 
+Before changing anything, read [`docs/06-development-standards.md`](docs/06-development-standards.md) and [`docs/03-technical-conventions.md`](docs/03-technical-conventions.md). These are copies of the documents in `necsora-core`.
+
 ## Commands
 
 | What | Command |
