@@ -1,6 +1,6 @@
 # necsora-identity on a single server (one environment): identity + Postgres.
 # The image is built from this checkout, so it works while the GHCR package is private:
-#   git checkout v0.3.0 && cd deploy && cp .env.example .env   # fill in the values
+#   git checkout main && cd deploy && cp .env.example .env   # fill in the values
 #   docker compose up -d --build
 # HTTPS is terminated in front of it (for example by a Cloudflare Tunnel pointing at the
 # address below).
@@ -9,7 +9,7 @@ services:
     build:
       context: ..
       dockerfile: backend/Dockerfile
-    image: ghcr.io/necsora-community/necsora-identity:${IDENTITY_VERSION:-0.3.0}
+    image: ghcr.io/necsora-community/necsora-identity:${IDENTITY_VERSION:-0.18.0}
     restart: unless-stopped
     environment:
       DB_URL: postgresql://identity:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/identity
@@ -19,6 +19,14 @@ services:
       OIDC_JWKS_URL: ${OIDC_JWKS_URL:-}
       BUS_URL: ${BUS_URL:-}
       LOG_LEVEL: info
+      # Sign-in of the frontend served at /. No publishable key, no sign-in: the pages get 401.
+      NECSORA_IDENTITY_FRONTEND_TENANT: ${NECSORA_IDENTITY_FRONTEND_TENANT:-demo}
+      NECSORA_IDENTITY_FRONTEND_CLERK_PUBLISHABLE_KEY: ${NECSORA_IDENTITY_FRONTEND_CLERK_PUBLISHABLE_KEY:-}
+      NECSORA_IDENTITY_FRONTEND_CLERK_JWT_TEMPLATE: ${NECSORA_IDENTITY_FRONTEND_CLERK_JWT_TEMPLATE:-}
+      # Optional synchronization with Clerk. The key is a secret: your secret manager sets it.
+      NECSORA_IDENTITY_CLERK_SECRET_KEY: ${NECSORA_IDENTITY_CLERK_SECRET_KEY:-}
+      NECSORA_IDENTITY_CLERK_CUSTOMER: ${NECSORA_IDENTITY_CLERK_CUSTOMER:-}
+      NECSORA_IDENTITY_CLERK_SCOPES: ${NECSORA_IDENTITY_CLERK_SCOPES:-}
     depends_on:
       db:
         condition: service_healthy
