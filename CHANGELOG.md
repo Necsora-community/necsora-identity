@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- The single-server deployment (`deploy/`) passes the sign-in and Clerk synchronization settings to the component
+
 ## [0.18.0] - 2026-12-30
 
 ### Added
