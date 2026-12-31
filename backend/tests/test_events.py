@@ -38,7 +38,7 @@ def scenario(client, headers):
     ).json()
     agent = client.post(
         f"{base}/agent-clients",
-        json={"ownerUserId": ada["id"], "name": "bot", "scopes": ["necsora-catalog:read"]},
+        json={"ownerUserId": ada["id"], "name": "bot", "scopes": ["necsora-events:read"]},
         headers=headers,
     ).json()
     client.post(f"{base}/users/{ada['id']}/deactivation", headers=headers)
@@ -109,7 +109,7 @@ def test_group_changes_publish_events(client, auth):
     agent, other = (
         client.post(
             f"{base}/agent-clients",
-            json={"ownerUserId": user, "name": name, "scopes": ["necsora-catalog:read"]},
+            json={"ownerUserId": user, "name": name, "scopes": ["necsora-events:read"]},
             headers=headers,
         ).json()["id"]
         for name in ("bot", "other")

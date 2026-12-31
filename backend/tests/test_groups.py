@@ -33,7 +33,7 @@ class Make:
     def agent(self, owner, name="bot"):
         response = self.client.post(
             f"{T}/agent-clients",
-            json={"ownerUserId": owner, "name": name, "scopes": ["necsora-catalog:read"]},
+            json={"ownerUserId": owner, "name": name, "scopes": ["necsora-events:read"]},
             headers=self.headers,
         )
         return response.json()["id"]

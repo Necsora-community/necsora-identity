@@ -24,7 +24,7 @@ def make(client, admin):
             return response.json()
 
         def agent(
-            self, owner, name="support-bot", scopes=("necsora-catalog:read",), tenant="fit-point"
+            self, owner, name="support-bot", scopes=("necsora-events:read",), tenant="fit-point"
         ):
             return client.post(
                 f"/v1/tenants/{tenant}/agent-clients",
@@ -140,11 +140,11 @@ def test_a_role_sent_by_an_old_client_is_ignored(client, admin, make):
 
 def test_agent_client_lifecycle(client, admin, make):
     ada = make.user()
-    response = make.agent(ada, scopes=("necsora-catalog:read", "necsora-identity:read"))
+    response = make.agent(ada, scopes=("necsora-events:read", "necsora-identity:read"))
     assert response.status_code == 201, response.text
     agent = response.json()
     assert agent["ownerUserId"] == ada["id"] and agent["status"] == "active"
-    assert agent["scopes"] == ["necsora-catalog:read", "necsora-identity:read"]
+    assert agent["scopes"] == ["necsora-events:read", "necsora-identity:read"]
     assert client.get(f"{T}/agent-clients/{agent['id']}", headers=admin).json() == agent
     listed = client.get(
         f"{T}/agent-clients", params={"ownerUserId": ada["id"]}, headers=admin

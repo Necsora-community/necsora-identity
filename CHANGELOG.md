@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Removed
+- The `report-deployment` workflow: the Necsora catalog is retired
+
 ## [0.18.0] - 2026-12-30
 
 ### Added
