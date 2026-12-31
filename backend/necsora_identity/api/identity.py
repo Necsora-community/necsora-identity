@@ -50,6 +50,7 @@ router = APIRouter(prefix="/tenants/{tenantId}")
 
 USER_CREATED = f"{EVENT}.user.created"
 USER_DEACTIVATED = f"{EVENT}.user.deactivated"
+USER_REACTIVATED = f"{EVENT}.user.reactivated"
 AGENT_CLIENT_REGISTERED = f"{EVENT}.agent-client.registered"
 AGENT_CLIENT_REVOKED = f"{EVENT}.agent-client.revoked"
 
@@ -397,6 +398,39 @@ def deactivate_user(
     )
     session.commit()
     logger.info("User deactivated", extra={"userId": user.id})
+    return user
+
+
+@router.post(
+    "/users/{user_id}/reactivation",
+    response_model=UserOut,
+    operation_id="reactivateUser",
+    summary="Reactivate a deactivated user",
+    tags=["users"],
+)
+def reactivate_user(
+    user_id: Id, principal: CanAdmin, tenant: TenantDep, session: SessionDep, bus: BusDep
+) -> User:
+    """Requires scope `necsora-identity:admin`. The person joins the group `users`, when the
+    tenant has it, like a new user. The other groups, roles and profiles they had are not
+    given back, and the agents revoked by the deactivation stay revoked. Safe to repeat."""
+    user = _user(session, tenant, user_id, lock=True)
+    if user.status == "active":
+        return user
+    user.status, user.deactivated_at = "active", None
+    bus.publish(
+        session,
+        USER_REACTIVATED,
+        {"userId": user.id, "email": user.email},
+        subject=user.id,
+        customer_id=tenant.customer_id,
+        tenant_id=tenant.id,
+    )
+    session.flush()
+    if users := _users_group(session, tenant):
+        add_member(session, bus, tenant, users, user.id)
+    session.commit()
+    logger.info("User reactivated", extra={"userId": user.id})
     return user
 
 

@@ -252,3 +252,46 @@ def test_calls_are_logged_per_customer_without_their_content(client, auth, make)
     assert all("secret" not in str(i) for i in items)  # neither the query string nor the body
     mine = client.get("/v1/calls", headers=luisa).json()["items"]
     assert [i["path"] for i in mine] == ["/v1/tenants/fit-point/users"]
+
+
+def test_reactivating_a_person_gives_back_only_the_user(client, admin, make):
+    ada = make.user()
+    agent = make.agent(ada).json()
+    group = client.post(f"{T}/groups", json={"name": "staff"}, headers=admin).json()
+    client.put(f"{T}/groups/{group['id']}/members/{ada['id']}", headers=admin)
+    client.post(f"{T}/users/{ada['id']}/deactivation", headers=admin)
+
+    for _ in range(2):  # safe to repeat
+        response = client.post(f"{T}/users/{ada['id']}/reactivation", headers=admin)
+        assert response.status_code == 200, response.text
+        assert (response.json()["status"], response.json()["deactivatedAt"]) == ("active", None)
+
+    assert client.get(f"{T}/groups/{group['id']}/members", headers=admin).json()["items"] == []
+    revoked = client.get(f"{T}/agent-clients/{agent['id']}", headers=admin).json()
+    assert revoked["status"] == "revoked"
+    assert client.put(f"{T}/groups/{group['id']}/members/{ada['id']}", headers=admin).is_success
+
+
+def test_reactivation_is_for_admins_of_the_same_tenant(client, auth, admin, make):
+    ada = make.user(tenant="gym-a")
+    client.post(f"/v1/tenants/gym-a/users/{ada['id']}/deactivation", headers=admin)
+    url = f"/v1/tenants/gym-a/users/{ada['id']}/reactivation"
+
+    assert client.post(url, headers=auth(auth.READ)).status_code == 403
+    other = url.replace("gym-a", "gym-b")
+    assert client.post(other, headers=admin).status_code == 404
+    stranger = auth(auth.READ, auth.ADMIN, customer="someone-else")
+    assert client.post(url, headers=stranger).status_code == 404
+    found = client.get(f"/v1/tenants/gym-a/users/{ada['id']}", headers=admin).json()
+    assert found["status"] == "deactivated"
+
+
+def test_a_reactivated_person_is_back_in_the_group_users(client, auth, admin, make):
+    setup = auth("necsora-identity:admin")
+    client.put(f"{T}/installation", json={"installed": []}, headers=setup)
+    ada = make.user()
+    client.post(f"{T}/users/{ada['id']}/deactivation", headers=admin)
+    client.post(f"{T}/users/{ada['id']}/reactivation", headers=admin)
+    groups = client.get(f"{T}/groups?name=users", headers=admin).json()["items"]
+    members = client.get(f"{T}/groups/{groups[0]['id']}/members", headers=admin).json()["items"]
+    assert [m["memberId"] for m in members] == [ada["id"]]

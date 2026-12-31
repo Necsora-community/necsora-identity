@@ -333,6 +333,52 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /v1/tenants/{tenantId}/users/{user_id}/reactivation:
+    post:
+      tags:
+      - users
+      summary: Reactivate a deactivated user
+      description: 'Requires scope `necsora-identity:admin`. The person joins the group `users`, when the
+
+        tenant has it, like a new user. The other groups, roles and profiles they had are not
+
+        given back, and the agents revoked by the deactivation stay revoked. Safe to repeat.'
+      operationId: reactivateUser
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 26
+          maxLength: 26
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$
+          description: Application tenant, chosen by the calling application
+        description: Application tenant, chosen by the calling application
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /v1/tenants/{tenantId}/agent-clients:
     post:
       tags:

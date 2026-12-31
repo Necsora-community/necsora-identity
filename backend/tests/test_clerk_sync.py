@@ -106,6 +106,29 @@ def test_account_scopes_and_ban(client, auth, clerk):
     wait(client)
     assert ("POST", "/v1/users/user_ada/ban", None) in clerk["calls"]
 
+    client.post(f"{BASE}/users/{user['id']}/reactivation", headers=headers)
+    wait(client)
+    assert ("POST", "/v1/users/user_ada/unban", None) in clerk["calls"]
+
+
+def test_an_account_stays_banned_while_a_tenant_has_the_person_off(client, auth, clerk):
+    headers = auth(auth.ADMIN, auth.READ, customer="customer-a")
+    urls = []
+    for tenant in ("gym-a", "gym-b"):
+        user = client.post(f"/v1/tenants/{tenant}/users", json=ADA, headers=headers).json()
+        urls.append(f"/v1/tenants/{tenant}/users/{user['id']}")
+    for url in urls:
+        client.post(f"{url}/deactivation", headers=headers)
+    wait(client)
+
+    client.post(f"{urls[0]}/reactivation", headers=headers)
+    wait(client)
+    assert not [c for c in clerk["calls"] if c[1].endswith("/unban")]
+
+    client.post(f"{urls[1]}/reactivation", headers=headers)
+    wait(client)
+    assert ("POST", "/v1/users/user_ada/unban", None) in clerk["calls"]
+
 
 @pytest.mark.parametrize("change", ["delete", "rename"])
 def test_a_role_that_goes_takes_its_scope(client, auth, clerk, change):

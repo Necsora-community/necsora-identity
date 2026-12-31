@@ -48,6 +48,7 @@ def test_tools_match_api_operations(server, auth):
     tools = with_mcp(server, auth(auth.READ), scenario)
     assert set(tools) == {
         "createUser", "registerCurrentUser", "listUsers", "getUser", "updateUser", "deactivateUser",
+        "reactivateUser",
         "registerAgentClient", "listAgentClients", "getAgentClient", "revokeAgentClient",
         "getUsage", "listCalls",
         "getAvatar", "putAvatar", "deleteAvatar",

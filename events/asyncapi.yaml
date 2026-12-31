@@ -17,6 +17,11 @@ channels:
     messages:
       userDeactivated:
         $ref: "#/components/messages/userDeactivated"
+  userReactivated:
+    address: necsora.necsora-identity.user.reactivated
+    messages:
+      userReactivated:
+        $ref: "#/components/messages/userReactivated"
   agentClientRegistered:
     address: necsora.necsora-identity.agent-client.registered
     messages:
@@ -238,6 +243,11 @@ components:
       contentType: application/cloudevents+json
       payload:
         $ref: "./user.deactivated.json"
+    userReactivated:
+      name: com.necsora.necsora-identity.user.reactivated
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "./user.reactivated.json"
     agentClientRegistered:
       name: com.necsora.necsora-identity.agent-client.registered
       contentType: application/cloudevents+json

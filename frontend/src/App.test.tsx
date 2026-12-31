@@ -78,6 +78,22 @@ it('lists the users and deactivates one', async () => {
   )
 })
 
+it('reactivates a deactivated user', async () => {
+  users[0].status = 'deactivated'
+  render(<App />)
+  open('Utenti')
+
+  expect(await screen.findByText('ada@example.com')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Riattiva' }))
+
+  await vi.waitFor(() =>
+    expect(requests.map((r) => r.url)).toContainEqual(
+      expect.stringContaining('/api/identity/v1/tenants/demo/users/u1/reactivation'),
+    ),
+  )
+  users[0].status = 'active'
+})
+
 it('adds a user to a group', async () => {
   render(<App />)
   open('Gruppi')
