@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.18.1] - 2027-01-01
+
+### Added
+- `#/admin/<screen>` in the address opens that administration screen, for links from other applications
+
 ### Removed
 - The `report-deployment` workflow: the Necsora catalog is retired
 
