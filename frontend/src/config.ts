@@ -7,7 +7,7 @@ type Config = {
   clerkJwtTemplate?: string
   tenantId?: string
   scopeRoles?: string
-  /** The top bar has only the administration: no app name, other components or menu items. */
+  /** Top bar with Admin, notifications and photo only: no app name, other components or menu items. */
   adminOnly?: boolean
 }
 

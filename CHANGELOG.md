@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.18.3] - 2027-01-01
+
+### Changed
+- With `NECSORA_IDENTITY_FRONTEND_ADMIN_ONLY`, the settings open from the photo and there is no settings button
+
 ## [0.18.2] - 2027-01-01
 
 ### Added

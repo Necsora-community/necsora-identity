@@ -146,7 +146,7 @@ function Workspace({ userId, userName, token, isAdmin, onLogout, credentials }: 
   return (
     <AppShell
       userName={name}
-      showName={!config.adminOnly}
+      compact={Boolean(config.adminOnly)}
       menu={menu}
       active={section}
       photo={avatar.url}
