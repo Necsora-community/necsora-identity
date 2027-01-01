@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import App from './App'
+import { config } from './config'
 
 const users = [
   { id: 'u1', email: 'ada@example.com', displayName: 'Ada', status: 'active' },
@@ -57,6 +58,15 @@ it('opens the screen named in the address', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'necsora-identity' }))
   expect(window.location.hash).toBe('')
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Home')
+})
+
+it('can show only the administration in the top bar', async () => {
+  config.adminOnly = true
+  render(<App />)
+  expect(screen.getByRole('button', { name: 'Admin' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'necsora-identity' })).toBeNull()
+  expect(screen.getByRole('navigation').children).toHaveLength(1)
+  config.adminOnly = false
 })
 
 it('opens on an empty home page, reached again from the name of the app', async () => {

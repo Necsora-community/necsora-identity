@@ -92,6 +92,7 @@ def serve_frontend(app: FastAPI, settings: Settings) -> None:
         "clerkJwtTemplate": settings.necsora_identity_frontend_clerk_jwt_template,
         "tenantId": settings.necsora_identity_frontend_tenant,
         "scopeRoles": settings.necsora_identity_clerk_scopes,
+        "adminOnly": settings.necsora_identity_frontend_admin_only,
     }
     script = f"window.necsoraConfig = {json.dumps(config)}\n"
     fresh = {**headers, "Cache-Control": "no-cache"}

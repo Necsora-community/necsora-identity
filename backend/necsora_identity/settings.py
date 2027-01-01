@@ -40,6 +40,9 @@ class Settings(ComponentSettings):
     necsora_identity_frontend_clerk_publishable_key: str = Field(
         default="", description="Publishable key of Clerk for the sign-in; empty = no sign-in"
     )
+    necsora_identity_frontend_admin_only: bool = Field(
+        default=False, description="The top bar has only Admin, notifications, settings and photo"
+    )
     necsora_identity_frontend_clerk_jwt_template: str = Field(
         default="", description="Clerk JWT template that adds the claims, if one is used"
     )
