@@ -14,8 +14,8 @@ export const HOME_SECTION = 'home'
 
 type Props = {
   userName: string
-  /** The name of the app, which leads to the home page. */
-  showName: boolean
+  /** No name of the app and no settings button: the settings open from the photo. */
+  compact: boolean
   menu: MenuGroup[]
   active: string
   title: string
@@ -28,7 +28,7 @@ type Props = {
 }
 
 // The frame of the app: top bar (menu, notifications, settings and photo) and content area.
-export default function AppShell({ userName, showName, menu, active, title, photo, onSelect, onLogout, children }: Props) {
+export default function AppShell({ userName, compact, menu, active, title, photo, onSelect, onLogout, children }: Props) {
   const { t, lang, setLang } = useI18n()
   const { theme, setTheme } = useTheme()
   const [open, setOpen] = useState<string | null>(null)
@@ -107,7 +107,7 @@ export default function AppShell({ userName, showName, menu, active, title, phot
   return (
     <div className="app">
       <header className="app-header" ref={headerRef}>
-        {showName && (
+        {!compact && (
           <button
             className="app-name"
             aria-current={active === HOME_SECTION ? 'page' : undefined}
@@ -165,15 +165,20 @@ export default function AppShell({ userName, showName, menu, active, title, phot
 
           <div className="menu-anchor">
             <button
-              className="icon-btn"
+              className={compact ? 'icon-btn avatar' : 'icon-btn'}
               aria-label={t('settings.title')}
+              aria-current={compact && active === ACCOUNT_SECTION ? 'page' : undefined}
               aria-expanded={open === 'settings'}
               onClick={() => toggle('settings')}
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-                <circle cx="12" cy="12" r="3" />
-              </svg>
+              {compact ? (
+                picture
+              ) : (
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              )}
             </button>
             {open === 'settings' && (
               <div className="dropdown settings">
@@ -212,14 +217,16 @@ export default function AppShell({ userName, showName, menu, active, title, phot
             )}
           </div>
 
-          <button
-            className="icon-btn avatar"
-            aria-label={t('settings.profile')}
-            aria-current={active === ACCOUNT_SECTION ? 'page' : undefined}
-            onClick={openAccount}
-          >
-            {picture}
-          </button>
+          {!compact && (
+            <button
+              className="icon-btn avatar"
+              aria-label={t('settings.profile')}
+              aria-current={active === ACCOUNT_SECTION ? 'page' : undefined}
+              onClick={openAccount}
+            >
+              {picture}
+            </button>
+          )}
         </div>
       </header>
 

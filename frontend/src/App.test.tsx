@@ -66,6 +66,11 @@ it('can show only the administration in the top bar', async () => {
   expect(screen.getByRole('button', { name: 'Admin' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'necsora-identity' })).toBeNull()
   expect(screen.getByRole('navigation').children).toHaveLength(1)
+  // the settings open from the photo, the only button besides Admin and the notifications
+  expect(screen.queryByRole('button', { name: 'Il mio profilo' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Impostazioni' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Il mio profilo' }))
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Il mio profilo')
   config.adminOnly = false
 })
 

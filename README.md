@@ -178,7 +178,7 @@ The Docker image carries the built frontend and serves it at `/`, with the API o
 | `NECSORA_IDENTITY_FRONTEND_TENANT` | Application tenant (default `demo`) |
 | `NECSORA_IDENTITY_FRONTEND_CLERK_PUBLISHABLE_KEY` | Sign-in with Clerk; empty = no sign-in |
 | `NECSORA_IDENTITY_FRONTEND_CLERK_JWT_TEMPLATE` | Only if the claims are in a Clerk JWT template |
-| `NECSORA_IDENTITY_FRONTEND_ADMIN_ONLY` | `true`: the top bar has only Admin, notifications, settings and photo |
+| `NECSORA_IDENTITY_FRONTEND_ADMIN_ONLY` | `true`: the top bar has only Admin, notifications and the photo, which opens the settings |
 | `NECSORA_IDENTITY_FRONTEND_DIR` | Set by the image; empty = the frontend is not served |
 
 It works at the root of a host and behind a gateway under a path, which must end with a slash (`/identity/`).
