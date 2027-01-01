@@ -50,6 +50,15 @@ function open(name: string) {
   fireEvent.click(screen.getByRole('button', { name }))
 }
 
+it('opens the screen named in the address', async () => {
+  window.location.hash = '#/admin/groups'
+  render(<App />)
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Gruppi')
+  fireEvent.click(screen.getByRole('button', { name: 'necsora-identity' }))
+  expect(window.location.hash).toBe('')
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Home')
+})
+
 it('opens on an empty home page, reached again from the name of the app', async () => {
   const { container } = render(<App />)
   const empty = () => {

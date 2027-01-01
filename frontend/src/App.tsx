@@ -131,7 +131,11 @@ function Workspace({ userId, userName, token, isAdmin, onLogout, credentials }: 
     : null
   const components = useComponentLinks()
   const menu = [...components, ...buildMenu(custom.entries, administration, screens)]
-  const [section, setSection] = useState(HOME_SECTION)
+  // #/admin/<screen> opens that screen, so that other applications can link it. Only for who
+  // sees the screen in the menu: administrators are known a moment after the start
+  const [chosen, setSection] = useState<string | null>(null)
+  const linked = window.location.hash.match(/^#\/admin\/(\w+)$/)?.[1]
+  const section = chosen ?? (isAdmin && admin.some((s) => s.id === linked) ? linked! : HOME_SECTION)
   const avatar = useAvatar(api)
   const name = userName ?? t('user.local')
   const titles: Record<string, string> = { [HOME_SECTION]: t('section.home'), [ACCOUNT_SECTION]: t('settings.profile') }
@@ -144,7 +148,11 @@ function Workspace({ userId, userName, token, isAdmin, onLogout, credentials }: 
       active={section}
       photo={avatar.url}
       title={title ?? ''}
-      onSelect={setSection}
+      onSelect={(id) => {
+        // from here on the address no longer says which screen is shown
+        window.history.replaceState(null, '', window.location.pathname)
+        setSection(id)
+      }}
       onLogout={onLogout}
     >
       {section === 'menu' ? (
