@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.18.2] - 2027-01-01
+
+### Added
+- `NECSORA_IDENTITY_FRONTEND_ADMIN_ONLY`: the top bar has only Admin, notifications, settings and photo
+
 ## [0.18.1] - 2027-01-01
 
 ### Added

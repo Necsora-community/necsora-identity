@@ -14,6 +14,8 @@ export const HOME_SECTION = 'home'
 
 type Props = {
   userName: string
+  /** The name of the app, which leads to the home page. */
+  showName: boolean
   menu: MenuGroup[]
   active: string
   title: string
@@ -26,7 +28,7 @@ type Props = {
 }
 
 // The frame of the app: top bar (menu, notifications, settings and photo) and content area.
-export default function AppShell({ userName, menu, active, title, photo, onSelect, onLogout, children }: Props) {
+export default function AppShell({ userName, showName, menu, active, title, photo, onSelect, onLogout, children }: Props) {
   const { t, lang, setLang } = useI18n()
   const { theme, setTheme } = useTheme()
   const [open, setOpen] = useState<string | null>(null)
@@ -105,16 +107,18 @@ export default function AppShell({ userName, menu, active, title, photo, onSelec
   return (
     <div className="app">
       <header className="app-header" ref={headerRef}>
-        <button
-          className="app-name"
-          aria-current={active === HOME_SECTION ? 'page' : undefined}
-          onClick={() => {
-            setOpen(null)
-            onSelect(HOME_SECTION)
-          }}
-        >
-          {appName}
-        </button>
+        {showName && (
+          <button
+            className="app-name"
+            aria-current={active === HOME_SECTION ? 'page' : undefined}
+            onClick={() => {
+              setOpen(null)
+              onSelect(HOME_SECTION)
+            }}
+          >
+            {appName}
+          </button>
+        )}
         <nav aria-label={t('nav.label')} className="app-nav">
           {menu.map((group) =>
             group.link ? (

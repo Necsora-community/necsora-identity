@@ -2,7 +2,7 @@ apiVersion: necsora.com/v0
 kind: Component
 metadata:
   name: necsora-identity
-  version: 0.18.1
+  version: 0.18.2
   description: "Users, roles and agent clients per tenant, linked to an external identity provider"
   license: AGPL-3.0-only
   repository: https://github.com/Necsora-community/necsora-identity
@@ -10,7 +10,7 @@ metadata:
   maturity: experimental
 
 runtime:
-  image: ghcr.io/necsora-community/necsora-identity:0.18.1
+  image: ghcr.io/necsora-community/necsora-identity:0.18.2
   port: 8080
 
 provides:
@@ -126,6 +126,9 @@ config:
   - name: NECSORA_IDENTITY_FRONTEND_CLERK_JWT_TEMPLATE
     description: Clerk JWT template that adds the claims, if one is used
     default: ""
+  - name: NECSORA_IDENTITY_FRONTEND_ADMIN_ONLY
+    description: The top bar has only Admin, notifications, settings and photo
+    default: false
 
 security:
   auth: oidc

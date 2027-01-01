@@ -130,7 +130,9 @@ function Workspace({ userId, userName, token, isAdmin, onLogout, credentials }: 
     ? { id: 'admin', label: t('menu.admin'), items: admin.map((s) => ({ key: s.id, label: s.label, section: s.id })) }
     : null
   const components = useComponentLinks()
-  const menu = [...components, ...buildMenu(custom.entries, administration, screens)]
+  const menu = config.adminOnly
+    ? buildMenu([], administration, screens)
+    : [...components, ...buildMenu(custom.entries, administration, screens)]
   // #/admin/<screen> opens that screen, so that other applications can link it. Only for who
   // sees the screen in the menu: administrators are known a moment after the start
   const [chosen, setSection] = useState<string | null>(null)
@@ -144,6 +146,7 @@ function Workspace({ userId, userName, token, isAdmin, onLogout, credentials }: 
   return (
     <AppShell
       userName={name}
+      showName={!config.adminOnly}
       menu={menu}
       active={section}
       photo={avatar.url}
